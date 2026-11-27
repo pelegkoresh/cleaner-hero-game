@@ -210,10 +210,28 @@ const CATS = {
     { name: 'מכנס תכלת', pants: '#00bcd4' },
     { name: 'מכנס זהב', pants: '#b7950b' },
     { name: 'מכנס חלל', pants: '#0b0b2b' }
+  ],
+  glows: [
+    { name: 'בלי אור' },
+    { name: 'אור כחול', glow: '#3498db' },
+    { name: 'אור אדום', glow: '#e74c3c' },
+    { name: 'אור ירוק', glow: '#2ecc71' },
+    { name: 'אור צהוב', glow: '#f1c40f' },
+    { name: 'אור סגול', glow: '#9b59b6' },
+    { name: 'אור כתום', glow: '#e67e22' },
+    { name: 'אור ורוד', glow: '#ff6fa8' },
+    { name: 'אור לבן', glow: '#ffffff' },
+    { name: 'אור תכלת', glow: '#00e5ff' },
+    { name: 'אור זהב', glow: '#d4a017' },
+    { name: 'אור לימון', glow: '#c6ff00' },
+    { name: 'אור טורקיז', glow: '#1abc9c' },
+    { name: 'אור בורדו', glow: '#8b0000' },
+    { name: 'אור כסף', glow: '#bdc3c7' },
+    { name: 'אור חלל', glow: '#7b2ff7' }
   ]
 };
-const CAT_KEYS = ['hats', 'shirts', 'pants'];
-const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים' };
+const CAT_KEYS = ['hats', 'shirts', 'pants', 'glows'];
+const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים', glows: 'צבע אור' };
 let shopCat = 'shirts';
 
 let owned = loadVal('cleanerOwned', null);
@@ -236,9 +254,9 @@ function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom : HAN
 
 // הדמות מורכבת מהכובע, החולצה והמכנס שבחרת
 function composeSkin(eq) {
-  const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants];
+  const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants], gl = CATS.glows[eq.glows];
   return { hat: h.hat || null, shirt: sh.shirt, arm: sh.arm || sh.shirt, jacket: sh.jacket || null,
-           pants: pa.pants, hair: '#4a2f1b', skin: '#e0b48a' };
+           pants: pa.pants, hair: '#4a2f1b', skin: '#e0b48a', glow: gl.glow || null };
 }
 function currentSkin() { return composeSkin(equip); }
 
@@ -262,6 +280,8 @@ function drawSteve(c, cx, cy, u, sk, step) {
   // ידיים
   R(0, 12 - sw, 4, 12, sk.arm); R(12, 12 + sw, 4, 12, sk.arm);
   R(0, 22 - sw, 4, 2, sk.skin); R(12, 22 + sw, 4, 2, sk.skin);
+  // צוואר (ממלא את הרווח בין הראש לגוף)
+  R(6, 8, 4, 4, sk.skin);
   // גוף
   R(4, 12, 8, 12, sk.shirt);
   if (sk.jacket) {
@@ -313,8 +333,8 @@ function initLevel(lvl) {
   const w = worldIndex(lvl);
   enemies = [];
   // מעט עכברים (לא מעט מדי ולא הרבה), וג'וקים שגדלים עם השלבים אבל עם תקרה
-  for (let i = 0; i < Math.min(8, 2 + Math.floor(lvl / 4) + w); i++) spawnEnemy('rat');
-  for (let i = 0; i < Math.min(30, 2 + Math.floor(lvl * 0.8) + w * 2); i++) spawnEnemy('roach');
+  for (let i = 0; i < Math.min(20, 2 + Math.floor(lvl / 3) + w); i++) spawnEnemy('rat');
+  for (let i = 0; i < Math.min(60, 2 + Math.floor(lvl * 0.8) + w * 2); i++) spawnEnemy('roach');
   pickup = null;
   if (!hasBroom) {
     let px, py;
@@ -467,7 +487,15 @@ function draw() {
     // צל על הרצפה נותן עומק לדמות
     ctx.beginPath(); ctx.ellipse(player.x, player.y + 34, 16, 5, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
-    drawSteve(ctx, player.x, player.y, 2, currentSkin(), player.step);
+    const sk = currentSkin();
+    if (sk.glow) {
+      ctx.save();
+      ctx.shadowColor = sk.glow; ctx.shadowBlur = 24;
+      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 26, 0, Math.PI * 2);
+      ctx.fillStyle = sk.glow; ctx.globalAlpha = 0.35; ctx.fill();
+      ctx.restore();
+    }
+    drawSteve(ctx, player.x, player.y, 2, sk, player.step);
   }
   if (hasBroom) drawBroom(); // המטאטא תמיד מוצג, גם כשהדמות מהבהבת אחרי פגיעה
   if (pickup) {
