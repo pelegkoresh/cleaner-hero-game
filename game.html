@@ -148,9 +148,9 @@ function worldIndex(stage) { return Math.min(WORLDS.length - 1, Math.floor((stag
 const WIN_REWARD = 500;   // כסף אחרי כל ניצחון
 const PRICE = 500;        // מחיר לבוש
 const BROOM_MAX = 100;    // שדרוגי מטאטא מקסימום (עד שלב 100)
-const BROOM_BASE = 60;    // רדיוס ניקוי בסיסי עם מטאטא
+const BROOM_BASE = 70;    // רדיוס ניקוי בסיסי עם מטאטא
 const BROOM_STEP = 3;     // תוספת רדיוס לכל שדרוג
-const HAND_RADIUS = 35;   // רדיוס ניקוי בלי מטאטא (ביד)
+const HAND_RADIUS = 50;   // רדיוס ניקוי בלי מטאטא (ביד)
 const MAX_LEVEL = 100;    // השלב האחרון
 const HEARTS_AFTER = 10;  // מי שעובר את שלב 10 מקבל 100 לבבות
 const BIG_HEARTS = 100;
@@ -314,7 +314,7 @@ function initLevel(lvl) {
   enemies = [];
   // מעט עכברים (לא מעט מדי ולא הרבה), וג'וקים שגדלים עם השלבים אבל עם תקרה
   for (let i = 0; i < Math.min(8, 2 + Math.floor(lvl / 4) + w); i++) spawnEnemy('rat');
-  for (let i = 0; i < Math.min(40, 3 + lvl + w * 2); i++) spawnEnemy('roach');
+  for (let i = 0; i < Math.min(30, 2 + Math.floor(lvl * 0.8) + w * 2); i++) spawnEnemy('roach');
   pickup = null;
   if (!hasBroom) {
     let px, py;
@@ -403,7 +403,7 @@ function update() {
     en.changeDirTimer--;
     if (en.changeDirTimer <= 0) {
       const angle = en.type === 'rat' ? Math.atan2(player.y - en.y, player.x - en.x) + (Math.random() - 0.5) : Math.random() * Math.PI * 2;
-      const speed = Math.min(8, (en.type === 'rat' ? 2.8 : 4.2) + level * 0.12 + w * 0.4);
+      const speed = Math.min(6.5, (en.type === 'rat' ? 2.4 : 3.6) + level * 0.08 + w * 0.3);
       en.vx = Math.cos(angle) * speed; en.vy = Math.sin(angle) * speed;
       en.changeDirTimer = en.type === 'rat' ? 45 : 20;
     }
