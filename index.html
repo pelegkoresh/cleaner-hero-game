@@ -489,11 +489,13 @@ function draw() {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
     const sk = currentSkin();
     if (sk.glow) {
-      ctx.save();
-      ctx.shadowColor = sk.glow; ctx.shadowBlur = 24;
-      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 26, 0, Math.PI * 2);
-      ctx.fillStyle = sk.glow; ctx.globalAlpha = 0.35; ctx.fill();
-      ctx.restore();
+      // הילה בצבע הנבחר: מרכז חזק שדוהה החוצה, ועליו טבעת בצבע מלא
+      const gr = ctx.createRadialGradient(player.x, player.y + 4, 6, player.x, player.y + 4, 46);
+      gr.addColorStop(0, sk.glow + 'ee'); gr.addColorStop(0.6, sk.glow + '88'); gr.addColorStop(1, sk.glow + '00');
+      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 46, 0, Math.PI * 2);
+      ctx.fillStyle = gr; ctx.fill();
+      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 30, 0, Math.PI * 2);
+      ctx.lineWidth = 4; ctx.strokeStyle = sk.glow; ctx.stroke();
     }
     drawSteve(ctx, player.x, player.y, 2, sk, player.step);
   }
