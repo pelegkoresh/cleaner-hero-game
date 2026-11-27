@@ -227,28 +227,10 @@ const CATS = {
     { name: 'עור חלל', color: '#1a0b3d', stars: true },
     { name: 'עור שמש', color: '#ffb347' },
     { name: 'עור ירח', color: '#c0c0d8' }
-  ],
-  glows: [
-    { name: 'בלי אור' },
-    { name: 'אור כחול', glow: '#3498db' },
-    { name: 'אור אדום', glow: '#e74c3c' },
-    { name: 'אור ירוק', glow: '#2ecc71' },
-    { name: 'אור צהוב', glow: '#f1c40f' },
-    { name: 'אור סגול', glow: '#9b59b6' },
-    { name: 'אור כתום', glow: '#e67e22' },
-    { name: 'אור ורוד', glow: '#ff6fa8' },
-    { name: 'אור לבן', glow: '#ffffff' },
-    { name: 'אור תכלת', glow: '#00e5ff' },
-    { name: 'אור זהב', glow: '#d4a017' },
-    { name: 'אור לימון', glow: '#c6ff00' },
-    { name: 'אור טורקיז', glow: '#1abc9c' },
-    { name: 'אור בורדו', glow: '#8b0000' },
-    { name: 'אור כסף', glow: '#bdc3c7' },
-    { name: 'אור חלל', glow: '#7b2ff7' }
   ]
 };
-const CAT_KEYS = ['hats', 'shirts', 'pants', 'skins', 'glows'];
-const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים', skins: 'צבע עור', glows: 'צבע אור' };
+const CAT_KEYS = ['hats', 'shirts', 'pants', 'skins'];
+const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים', skins: 'צבע עור' };
 let shopCat = 'shirts';
 
 let owned = loadVal('cleanerOwned', null);
@@ -272,9 +254,9 @@ function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom : HAN
 // הדמות מורכבת מהכובע, החולצה והמכנס שבחרת
 function composeSkin(eq) {
   const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants];
-  const sk = CATS.skins[eq.skins], gl = CATS.glows[eq.glows];
+  const sk = CATS.skins[eq.skins];
   return { hat: h.hat || null, shirt: sh.shirt, arm: sh.arm || sh.shirt, jacket: sh.jacket || null,
-           pants: pa.pants, hair: '#4a2f1b', skin: sk.color, stars: !!sk.stars, glow: gl.glow || null };
+           pants: pa.pants, hair: '#4a2f1b', skin: sk.color, stars: !!sk.stars };
 }
 function currentSkin() { return composeSkin(equip); }
 
@@ -501,7 +483,6 @@ function draw() {
     ctx.fillStyle = isRat ? 'rgba(255,255,255,0.35)' : 'rgba(255,40,40,0.45)'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = isRat ? '#ffffff' : '#ff2a2a'; ctx.stroke();
     ctx.font = isRat ? '54px Arial' : '66px Arial';
-    if (!isRat) { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 20; }
     ctx.fillText(isRat ? '🐀' : '🪳', en.x, en.y);
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   });
@@ -510,15 +491,6 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(player.x, player.y + 34, 16, 5, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
     const sk = currentSkin();
-    if (sk.glow) {
-      // הילה בצבע הנבחר: מרכז חזק שדוהה החוצה, ועליו טבעת בצבע מלא
-      const gr = ctx.createRadialGradient(player.x, player.y + 4, 6, player.x, player.y + 4, 46);
-      gr.addColorStop(0, sk.glow + 'ee'); gr.addColorStop(0.6, sk.glow + '88'); gr.addColorStop(1, sk.glow + '00');
-      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 46, 0, Math.PI * 2);
-      ctx.fillStyle = gr; ctx.fill();
-      ctx.beginPath(); ctx.arc(player.x, player.y + 4, 30, 0, Math.PI * 2);
-      ctx.lineWidth = 4; ctx.strokeStyle = sk.glow; ctx.stroke();
-    }
     drawSteve(ctx, player.x, player.y, 2, sk, player.step);
   }
   if (hasBroom) drawBroom(); // המטאטא תמיד מוצג, גם כשהדמות מהבהבת אחרי פגיעה
