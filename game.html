@@ -211,6 +211,23 @@ const CATS = {
     { name: 'מכנס זהב', pants: '#b7950b' },
     { name: 'מכנס חלל', pants: '#0b0b2b' }
   ],
+  skins: [
+    { name: 'עור רגיל (סטיב)', color: '#e0b48a' },
+    { name: 'עור בהיר', color: '#f5d5b8' },
+    { name: 'עור שחום', color: '#c68e60' },
+    { name: 'עור כהה', color: '#8d5a3a' },
+    { name: 'עור ירוק', color: '#5fbf5f' },
+    { name: 'עור כחול', color: '#4a90d9' },
+    { name: 'עור סגול', color: '#8e44ad' },
+    { name: 'עור ורוד', color: '#f8a5c2' },
+    { name: 'עור זהב', color: '#d4a017' },
+    { name: 'עור אפור', color: '#95a5a6' },
+    { name: 'עור אדום', color: '#d63a3a' },
+    { name: 'עור לבן', color: '#f8f8f8' },
+    { name: 'עור חלל', color: '#1a0b3d', stars: true },
+    { name: 'עור שמש', color: '#ffb347' },
+    { name: 'עור ירח', color: '#c0c0d8' }
+  ],
   glows: [
     { name: 'בלי אור' },
     { name: 'אור כחול', glow: '#3498db' },
@@ -230,8 +247,8 @@ const CATS = {
     { name: 'אור חלל', glow: '#7b2ff7' }
   ]
 };
-const CAT_KEYS = ['hats', 'shirts', 'pants', 'glows'];
-const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים', glows: 'צבע אור' };
+const CAT_KEYS = ['hats', 'shirts', 'pants', 'skins', 'glows'];
+const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים', skins: 'צבע עור', glows: 'צבע אור' };
 let shopCat = 'shirts';
 
 let owned = loadVal('cleanerOwned', null);
@@ -254,9 +271,10 @@ function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom : HAN
 
 // הדמות מורכבת מהכובע, החולצה והמכנס שבחרת
 function composeSkin(eq) {
-  const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants], gl = CATS.glows[eq.glows];
+  const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants];
+  const sk = CATS.skins[eq.skins], gl = CATS.glows[eq.glows];
   return { hat: h.hat || null, shirt: sh.shirt, arm: sh.arm || sh.shirt, jacket: sh.jacket || null,
-           pants: pa.pants, hair: '#4a2f1b', skin: '#e0b48a', glow: gl.glow || null };
+           pants: pa.pants, hair: '#4a2f1b', skin: sk.color, stars: !!sk.stars, glow: gl.glow || null };
 }
 function currentSkin() { return composeSkin(equip); }
 
@@ -280,8 +298,6 @@ function drawSteve(c, cx, cy, u, sk, step) {
   // ידיים
   R(0, 12 - sw, 4, 12, sk.arm); R(12, 12 + sw, 4, 12, sk.arm);
   R(0, 22 - sw, 4, 2, sk.skin); R(12, 22 + sw, 4, 2, sk.skin);
-  // צוואר (ממלא את הרווח בין הראש לגוף)
-  R(6, 8, 4, 4, sk.skin);
   // גוף
   R(4, 12, 8, 12, sk.shirt);
   if (sk.jacket) {
@@ -299,6 +315,12 @@ function drawSteve(c, cx, cy, u, sk, step) {
   R(6, 4, 1, 1, '#3a2bd0'); R(9, 4, 1, 1, '#3a2bd0');
   R(7, 5, 2, 1, 'rgba(0,0,0,0.22)');
   R(6, 6, 4, 1, '#8a4a3a');
+  // כוכבים לעור חלל
+  if (sk.stars) {
+    R(5, 2, 1, 1, '#ffffff'); R(10, 1, 1, 1, '#ffd166'); R(11, 6, 1, 1, '#ffffff');
+    R(1, 16, 1, 1, '#ffffff'); R(14, 13, 1, 1, '#ffd166'); R(5, 15, 1, 1, '#ffffff');
+    R(9, 18, 1, 1, '#ffd166'); R(5, 25, 1, 1, '#ffffff'); R(10, 27, 1, 1, '#ffd166');
+  }
 }
 
 // ---------- משחק ----------
