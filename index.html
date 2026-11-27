@@ -1,3 +1,4 @@
+<!-- v2 - 27.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -176,7 +177,7 @@ ey = Math.random() * (canvas.height - 40) + 20;
 enemies.push({
 type, x: ex, y: ey,
 vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
-radius: type === 'rat' ? 16 : 12, changeDirTimer: 0
+radius: type === 'rat' ? 16 : 19, changeDirTimer: 0
 });
 }
 
@@ -276,8 +277,10 @@ particles.forEach(p => { ctx.font = '14px Arial'; ctx.fillText('✨', p.x, p.y);
 
 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 enemies.forEach(en => {
-ctx.font = en.type === 'rat' ? '28px Arial' : '22px Arial';
+ctx.font = en.type === 'rat' ? '28px Arial' : '35px Arial';
+if (en.type !== 'rat') { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 14; }
 ctx.fillText(en.type === 'rat' ? '🐀' : '🪳', en.x, en.y);
+ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
 });
 
 if (player.invulnerable % 10 < 6) {
