@@ -343,17 +343,17 @@ function update() {
 }
 
 function drawBroom() {
-  const L = 34 + 6 * broom;
+  const L = 52 + 8 * broom;   // מטאטא ארוך וברור יותר, ומשתדרג עם כל שדרוג
   const a = player.dir;
   const sx = player.x + Math.cos(a) * 14, sy = player.y + Math.sin(a) * 14;
   const ex = player.x + Math.cos(a) * (14 + L), ey = player.y + Math.sin(a) * (14 + L);
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#8d5524'; ctx.lineWidth = 4;
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#5c3317'; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
   ctx.save();
   ctx.translate(ex, ey); ctx.rotate(a);
-  ctx.fillStyle = '#f4d03f'; ctx.strokeStyle = '#b7950b'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.rect(-4, -12, 14, 24); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(4, 6); ctx.moveTo(8, -6); ctx.lineTo(8, 6); ctx.stroke();
+  ctx.fillStyle = '#f4d03f'; ctx.strokeStyle = '#7a5a00'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.rect(-4, -18, 18, 36); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -12); ctx.lineTo(4, 12); ctx.moveTo(9, -12); ctx.lineTo(9, 12); ctx.stroke();
   ctx.restore();
 }
 
@@ -387,8 +387,8 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(player.x, player.y + 34, 16, 5, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
     drawSteve(ctx, player.x, player.y, 2, SKINS[skinIdx], player.step);
-    drawBroom();
   }
+  drawBroom(); // המטאטא תמיד מוצג, גם כשהדמות מהבהבת אחרי פגיעה
   if (flash && flash.life > 0) {
     ctx.font = 'bold 30px Arial'; ctx.fillStyle = '#ffd166';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
