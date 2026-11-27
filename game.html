@@ -71,6 +71,7 @@ button.alt { background: #6c5ce7; }
 <div>🪙 <span id="shop-coins">0</span></div>
 <button id="broom-btn" class="alt">שדרג מטאטא</button>
 <div id="shop-msg"></div>
+<div id="cat-tabs"></div>
 <div id="skin-list"></div>
 <button id="skin-back">חזרה</button>
 </div>
@@ -157,35 +158,89 @@ const BIG_HEARTS = 100;
 let coins = Math.max(0, Number(loadVal('cleanerCoins', 0)) || 0);
 let broom = Math.min(BROOM_MAX, Math.max(0, Number(loadVal('cleanerBroom', 0)) || 0));
 let hasBroom = loadVal('cleanerHasBroom', false) === true;
-let owned = Array.isArray(loadVal('cleanerOwned', null)) ? loadVal('cleanerOwned', [0]) : [0];
-if (!owned.includes(0)) owned.push(0);
-let skinIdx = Number(loadVal('cleanerSkin', 0));
-if (!owned.includes(skinIdx)) skinIdx = 0;
+// ---------- כובעים, חולצות, מכנסיים (15 בכל קטגוריה) ----------
+const CATS = {
+  hats: [
+    { name: 'בלי כובע' },
+    { name: 'כובע אדום', hat: '#d63a3a' },
+    { name: 'כובע ירוק', hat: '#2e7d32' },
+    { name: 'כובע כחול', hat: '#1565c0' },
+    { name: 'כובע צהוב', hat: '#f1c40f' },
+    { name: 'כובע שחור', hat: '#222222' },
+    { name: 'כובע לבן', hat: '#f5f5f5' },
+    { name: 'כובע סגול', hat: '#8e44ad' },
+    { name: 'כובע כתום', hat: '#f08a24' },
+    { name: 'כובע ורוד', hat: '#ff6fa8' },
+    { name: 'כובע חום', hat: '#7b4a1e' },
+    { name: 'כובע תכלת', hat: '#00bcd4' },
+    { name: 'כובע זהב', hat: '#d4a017' },
+    { name: 'כובע חלל', hat: '#00e5ff' },
+    { name: 'כובע אפור', hat: '#7f8c8d' }
+  ],
+  shirts: [
+    { name: 'חולצה כחולה (סטיב)', shirt: '#2fb8d6', arm: '#e0b48a' },
+    { name: 'חולצה אדומה', shirt: '#d63a3a' },
+    { name: 'חולצה ירוקה', shirt: '#3fae3f' },
+    { name: 'חולצה סגולה', shirt: '#8e44ad' },
+    { name: 'חולצה כתומה', shirt: '#f08a24' },
+    { name: 'חולצה שחורה', shirt: '#303030' },
+    { name: 'חולצה לבנה', shirt: '#ffffff' },
+    { name: 'חולצה צהובה', shirt: '#ffd93d' },
+    { name: 'חולצה ורודה', shirt: '#ff8fb8' },
+    { name: 'חולצה תכלת', shirt: '#7fdbff' },
+    { name: "ג'קט כחול", shirt: '#ffffff', jacket: '#1e56a0' },
+    { name: "ג'קט חום", shirt: '#f5e6c8', jacket: '#8b5a2b' },
+    { name: "ג'קט ירוק זית", shirt: '#c8b99a', jacket: '#556b2f' },
+    { name: "ג'קט אדום", shirt: '#222222', jacket: '#c0392b' },
+    { name: "ג'קט זהב", shirt: '#f1c40f', jacket: '#b7950b' }
+  ],
+  pants: [
+    { name: 'מכנס כחול (סטיב)', pants: '#2b3a8c' },
+    { name: 'מכנס שחור', pants: '#2a2a2a' },
+    { name: 'מכנס חום', pants: '#5a3a1a' },
+    { name: "מכנס ג'ינס", pants: '#3d6fb6' },
+    { name: 'מכנס אדום', pants: '#7a1f1f' },
+    { name: 'מכנס ירוק', pants: '#2e7d32' },
+    { name: 'מכנס סגול', pants: '#6c3483' },
+    { name: 'מכנס כתום', pants: '#e67e22' },
+    { name: 'מכנס לבן', pants: '#eeeeee' },
+    { name: 'מכנס אפור', pants: '#7f8c8d' },
+    { name: 'מכנס חאקי', pants: '#7b6a45' },
+    { name: 'מכנס בורדו', pants: '#800020' },
+    { name: 'מכנס תכלת', pants: '#00bcd4' },
+    { name: 'מכנס זהב', pants: '#b7950b' },
+    { name: 'מכנס חלל', pants: '#0b0b2b' }
+  ]
+};
+const CAT_KEYS = ['hats', 'shirts', 'pants'];
+const CAT_LABEL = { hats: 'כובעים', shirts: 'חולצות', pants: 'מכנסיים' };
+let shopCat = 'shirts';
+
+let owned = loadVal('cleanerOwned', null);
+if (!owned || typeof owned !== 'object') owned = {};
+CAT_KEYS.forEach(k => {
+  if (!Array.isArray(owned[k])) owned[k] = [0];
+  if (!owned[k].includes(0)) owned[k].push(0);
+});
+let equip = loadVal('cleanerEquip', null);
+if (!equip || typeof equip !== 'object') equip = {};
+CAT_KEYS.forEach(k => {
+  if (!(equip[k] >= 0 && equip[k] < CATS[k].length) || !owned[k].includes(equip[k])) equip[k] = 0;
+});
 
 function saveAll() {
   saveVal('cleanerCoins', coins); saveVal('cleanerBroom', broom); saveVal('cleanerHasBroom', hasBroom);
-  saveVal('cleanerOwned', owned); saveVal('cleanerSkin', skinIdx);
+  saveVal('cleanerOwned', owned); saveVal('cleanerEquip', equip);
 }
 function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom : HAND_RADIUS; }
 
-// 15 לבושים. jacket = ג'קט (צבע), hat = כובע (צבע). לסטיב המקורי אין מחיר.
-const SKINS = [
-  { name: 'סטיב',        shirt: '#2fb8d6', arm: '#e0b48a', pants: '#2b3a8c', hair: '#4a2f1b', skin: '#e0b48a' },
-  { name: 'חולצה אדומה', shirt: '#d63a3a', arm: '#d63a3a', pants: '#2a2a2a', hair: '#1c1c1c', skin: '#e0b48a' },
-  { name: 'חולצה ירוקה', shirt: '#3fae3f', arm: '#3fae3f', pants: '#5a3a1a', hair: '#c9a227', skin: '#f0c9a0' },
-  { name: 'חולצה סגולה', shirt: '#8e44ad', arm: '#8e44ad', pants: '#34495e', hair: '#e8e8e8', skin: '#c68e60' },
-  { name: 'חולצה כתומה', shirt: '#f08a24', arm: '#f08a24', pants: '#1f4e79', hair: '#7a2e12', skin: '#f0c9a0' },
-  { name: 'חולצה שחורה', shirt: '#303030', arm: '#303030', pants: '#7a1f1f', hair: '#8b5a2b', skin: '#8d5a3a' },
-  { name: "ג'קט כחול",   shirt: '#ffffff', arm: '#ffffff', pants: '#222222', hair: '#3b2a1a', skin: '#e0b48a', jacket: '#1e56a0' },
-  { name: "ג'קט חום",    shirt: '#f5e6c8', arm: '#f5e6c8', pants: '#3e2723', hair: '#222222', skin: '#e0b48a', jacket: '#8b5a2b', hat: '#2e7d32' },
-  { name: 'ג׳ינס כחול',  shirt: '#ffffff', arm: '#ffffff', pants: '#3d6fb6', hair: '#6b4423', skin: '#f0c9a0' },
-  { name: 'כובע אדום',   shirt: '#ffd93d', arm: '#ffd93d', pants: '#333333', hair: '#1c1c1c', skin: '#e0b48a', hat: '#d63a3a' },
-  { name: "ג'קט ורוד",   shirt: '#ffffff', arm: '#ffffff', pants: '#444444', hair: '#f0c419', skin: '#f0c9a0', jacket: '#ff6fa8' },
-  { name: "ג'קט ירוק",   shirt: '#c8b99a', arm: '#c8b99a', pants: '#7b6a45', hair: '#2b1d0e', skin: '#c68e60', jacket: '#556b2f' },
-  { name: "ג'קט אדום",   shirt: '#222222', arm: '#222222', pants: '#111111', hair: '#f5f5f5', skin: '#e0b48a', jacket: '#c0392b' },
-  { name: 'זהב',         shirt: '#f1c40f', arm: '#f1c40f', pants: '#2c3e50', hair: '#5d4037', skin: '#f0c9a0', jacket: '#b7950b', hat: '#7d5a00' },
-  { name: 'חלל',         shirt: '#6c3483', arm: '#6c3483', pants: '#0b0b2b', hair: '#00e5ff', skin: '#c68e60', jacket: '#1a1a40', hat: '#00e5ff' }
-];
+// הדמות מורכבת מהכובע, החולצה והמכנס שבחרת
+function composeSkin(eq) {
+  const h = CATS.hats[eq.hats], sh = CATS.shirts[eq.shirts], pa = CATS.pants[eq.pants];
+  return { hat: h.hat || null, shirt: sh.shirt, arm: sh.arm || sh.shirt, jacket: sh.jacket || null,
+           pants: pa.pants, hair: '#4a2f1b', skin: '#e0b48a' };
+}
+function currentSkin() { return composeSkin(equip); }
 
 // ציור דמות בלוקית בסגנון פיקסל. cx,cy = מרכז; u = גודל יחידה.
 function drawSteve(c, cx, cy, u, sk, step) {
@@ -412,7 +467,7 @@ function draw() {
     // צל על הרצפה נותן עומק לדמות
     ctx.beginPath(); ctx.ellipse(player.x, player.y + 34, 16, 5, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
-    drawSteve(ctx, player.x, player.y, 2, SKINS[skinIdx], player.step);
+    drawSteve(ctx, player.x, player.y, 2, currentSkin(), player.step);
   }
   if (hasBroom) drawBroom(); // המטאטא תמיד מוצג, גם כשהדמות מהבהבת אחרי פגיעה
   if (pickup) {
@@ -451,7 +506,7 @@ function gameOver() {
 function showMain() { mainPanel.style.display = 'flex'; skinPanel.style.display = 'none'; drawPreview(); }
 function drawPreview() {
   const c = previewCv.getContext('2d'); c.clearRect(0, 0, previewCv.width, previewCv.height);
-  drawSteve(c, 32, 48, 2, SKINS[skinIdx], 0);
+  drawSteve(c, 32, 48, 2, currentSkin(), 0);
 }
 
 // ---------- חנות ----------
@@ -468,23 +523,34 @@ function refreshShopTop() {
 function showMsg(t) { shopMsgEl.textContent = t; }
 
 function buildSkinList() {
+  const tabs = document.getElementById('cat-tabs');
+  tabs.innerHTML = '';
+  CAT_KEYS.forEach(k => {
+    const t = document.createElement('button');
+    t.textContent = CAT_LABEL[k];
+    t.className = k === shopCat ? '' : 'alt';
+    t.style.padding = '8px 14px'; t.style.fontSize = '14px'; t.style.margin = '4px';
+    t.addEventListener('click', () => { shopCat = k; buildSkinList(); });
+    tabs.appendChild(t);
+  });
   skinList.innerHTML = '';
-  SKINS.forEach((sk, i) => {
-    const isOwned = owned.includes(i);
+  CATS[shopCat].forEach((item, i) => {
+    const isOwned = owned[shopCat].includes(i);
+    const isEq = equip[shopCat] === i;
     const d = document.createElement('div');
-    d.className = 'skin-opt' + (i === skinIdx ? ' sel' : '');
+    d.className = 'skin-opt' + (isEq ? ' sel' : '');
     const cv = document.createElement('canvas'); cv.width = 40; cv.height = 80; cv.style.width = '40px'; cv.style.height = '80px';
-    drawSteve(cv.getContext('2d'), 20, 44, 2, sk, 0);
-    const lb = document.createElement('div'); lb.textContent = sk.name;
+    drawSteve(cv.getContext('2d'), 20, 44, 2, composeSkin(Object.assign({}, equip, { [shopCat]: i })), 0);
+    const lb = document.createElement('div'); lb.textContent = item.name;
     const st = document.createElement('div');
-    st.textContent = i === skinIdx ? 'נבחר' : (isOwned ? 'בחר' : PRICE + ' 🪙');
+    st.textContent = isEq ? 'לבוש' : (isOwned ? 'בחר' : PRICE + ' 🪙');
     d.appendChild(cv); d.appendChild(lb); d.appendChild(st);
     d.addEventListener('click', () => {
       if (isOwned) {
-        skinIdx = i; saveAll(); showMsg('');
+        equip[shopCat] = i; saveAll(); showMsg('');
       } else if (coins >= PRICE) {
-        coins -= PRICE; owned.push(i); skinIdx = i; saveAll();
-        showMsg('קנית את ' + sk.name + '!');
+        coins -= PRICE; owned[shopCat].push(i); equip[shopCat] = i; saveAll();
+        showMsg('קנית את ' + item.name + '!');
       } else {
         showMsg('אין מספיק כסף. נצטרך לנצח עוד שלב!');
         return;
