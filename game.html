@@ -185,7 +185,16 @@ const SKINS = [
 // ציור דמות בלוקית בסגנון פיקסל. cx,cy = מרכז; u = גודל יחידה.
 function drawSteve(c, cx, cy, u, sk, step) {
   const x0 = cx - 8 * u, y0 = cy - 16 * u;
-  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x0 + x * u, y0 + y * u, w * u, h * u); };
+  // כל בלוק מקבל קצוות בהירים מלמעלה-משמאל וכהים מלמטה-מימין, כך שהוא נראה תלת-ממדי
+  const R = (x, y, w, h, col) => {
+    const X = x0 + x * u, Y = y0 + y * u, W = w * u, H = h * u;
+    c.fillStyle = col; c.fillRect(X, Y, W, H);
+    if (w >= 2 && h >= 2) {
+      const bw = Math.max(1, u * 0.4);
+      c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(X, Y, W, bw); c.fillRect(X, Y, bw, H);
+      c.fillStyle = 'rgba(0,0,0,0.32)'; c.fillRect(X, Y + H - bw, W, bw); c.fillRect(X + W - bw, Y, bw, H);
+    }
+  };
   const sw = step || 0;
   // רגליים
   R(4, 20 + sw, 4, 12 - sw, sk.pants); R(8, 20 - sw, 4, 12 + sw, sk.pants);
@@ -374,6 +383,9 @@ function draw() {
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   });
   if (player.invulnerable % 10 < 6) {
+    // צל על הרצפה נותן עומק לדמות
+    ctx.beginPath(); ctx.ellipse(player.x, player.y + 34, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
     drawSteve(ctx, player.x, player.y, 2, SKINS[skinIdx], player.step);
     drawBroom();
   }
