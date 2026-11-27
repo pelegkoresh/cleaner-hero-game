@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>מנקה העל - ניקוי העולם!</title>
+<style>
+body {
+margin: 0;
+padding: 10px;
+background-color: #1a1a2e;
+color: #fff;
+font-family: system-ui, -apple-system, sans-serif;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+min-height: 100vh;
+box-sizing: border-box;
+overflow: hidden;
+user-select: none;
+touch-action: none;
+}
+#ui {
+width: 100%;
+max-width: 800px;
+display: flex;
+flex-wrap: wrap;
+justify-content: space-between;
+align-items: center;
+background: #16213e;
+padding: 10px 14px;
+border-radius: 12px 12px 0 0;
+box-sizing: border-box;
+border: 2px solid #0f3460;
+border-bottom: none;
+gap: 6px;
+}
+.stat { font-size: 15px; font-weight: bold; }
+#hearts { letter-spacing: 1px; font-size: 16px; }
+#game-container {
+position: relative;
+width: 100%;
+max-width: 800px;
+aspect-ratio: 8 / 5;
+}
+canvas {
+width: 100%;
+height: 100%;
+display: block;
+background-color: #2c221e;
+border: 2px solid #0f3460;
+border-radius: 0 0 12px 12px;
+box-sizing: border-box;
+}
+#overlay {
+position: absolute;
+inset: 0;
+background: rgba(15, 23, 42, 0.9);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+text-align: center;
+border-radius: 0 0 12px 12px;
+padding: 20px;
+}
+button {
+background: #00b894;
+color: white;
+border: none;
+padding: 14px 28px;
+font-size: 18px;
+font-weight: bold;
+border-radius: 8px;
+cursor: pointer;
+margin-top: 15px;
+}
+.controls-hint {
+margin-top: 8px;
+color: #a0aec0;
+font-size: 13px;
+text-align: center;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+<div class="stat"><span id="hearts">❤️❤️❤️❤️❤️❤️❤️❤️❤️❤️</span></div>
+<div class="stat">ניקיון: <span id="progress">0%</span></div>
+<div class="stat">שלב: <span id="level">1</span></div>
+</div>
+
+<div id="game-container">
+<canvas id="gameCanvas" width="800" height="500"></canvas>
+<div id="overlay">
+<h2 id="overlay-title" style="margin:0 0 10px 0;">🌍 מנקה העל (מהירות x10!)</h2>
+<p id="overlay-desc" style="font-size: 15px; max-width: 450px; line-height: 1.4; margin: 0;">
+הזז את הדמות עם <b>האצבע על המסך</b> (או חצים במחשב) כדי לנקות פי 10 יותר מהר!<br>
+היזהר מעכברים 🐀 ומג'וקים 🪳!
+</p>
+<button id="start-btn">התחל לנקות!</button>
+</div>
+</div>
+
+<div class="controls-hint">גרור את האצבע על המסך (או השתמש בחצים) • נקה 100% מהמפה</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const heartsEl = document.getElementById('hearts');
+const progressEl = document.getElementById('progress');
+const levelEl = document.getElementById('level');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayDesc = document.getElementById('overlay-desc');
+const startBtn = document.getElementById('start-btn');
+
+const TILE_SIZE = 20;
+const COLS = canvas.width / TILE_SIZE;
+const ROWS = canvas.height / TILE_SIZE;
+const TOTAL_TILES = COLS * ROWS;
+
+let grid = [], cleanCount = 0, level = 1, isPlaying = false, animationId;
+const player = { x: 400, y: 250, radius: 16, speed: 7.5, cleanRadius: 55, hearts: 10, invulnerable: 0 };
+let enemies = [], particles = [], targetTouch = null;
+const keys = {};
+
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; targetTouch = null; });
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function getCanvasPos(clientX, clientY) {
+const rect = canvas.getBoundingClientRect();
+return {
+x: (clientX - rect.left) * (canvas.width / rect.width),
+y: (clientY - rect.top) * (canvas.height / rect.height)
+};
+}
+
+canvas.addEventListener('touchstart', e => {
+e.preventDefault();
+targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+e.preventDefault();
+targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { targetTouch = null; });
+
+function initLevel(lvl) {
+grid = []; cleanCount = 0;
+for (let r = 0; r < ROWS; r++) {
+grid[r] = new Array(COLS).fill(false);
+}
+player.x = canvas.width / 2;
+player.y = canvas.height / 2;
+player.invulnerable = 60;
+targetTouch = null;
+
+enemies = [];
+for (let i = 0; i < 2 + lvl; i++) spawnEnemy('rat');
+for (let i = 0; i < 3 + lvl * 2; i++) spawnEnemy('roach');
+updateUI();
+}
+
+function spawnEnemy(type) {
+let ex, ey;
+do {
+ex = Math.random() * (canvas.width - 40) + 20;
+ey = Math.random() * (canvas.height - 40) + 20;
+} while (Math.hypot(ex - player.x, ey - player.y) < 150);
+
+enemies.push({
+type, x: ex, y: ey,
+vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5,
+radius: type === 'rat' ? 16 : 12, changeDirTimer: 0
+});
+}
+
+function updateUI() {
+heartsEl.textContent = '❤️'.repeat(Math.max(0, player.hearts)) + '🖤'.repeat(Math.max(0, 10 - player.hearts));
+progressEl.textContent = Math.min(100, Math.floor((cleanCount / TOTAL_TILES) * 100)) + '%';
+levelEl.textContent = level;
+}
+
+function update() {
+if (!isPlaying) return;
+
+let dx = 0, dy = 0;
+if (keys['arrowup'] || keys['w'] || keys['\'']) dy -= 1;
+if (keys['arrowdown'] || keys['s'] || keys['ד']) dy += 1;
+if (keys['arrowleft'] || keys['a'] || keys['ש']) dx -= 1;
+if (keys['arrowright'] || keys['d'] || keys['ג']) dx += 1;
+
+if (dx !== 0 || dy !== 0) {
+if (dx !== 0 && dy !== 0) { dx *= 0.7071; dy *= 0.7071; }
+player.x += dx * player.speed;
+player.y += dy * player.speed;
+} else if (targetTouch) {
+const dist = Math.hypot(targetTouch.x - player.x, targetTouch.y - player.y);
+if (dist > 5) {
+const angle = Math.atan2(targetTouch.y - player.y, targetTouch.x - player.x);
+const moveSpeed = Math.min(player.speed * 1.15, dist);
+player.x += Math.cos(angle) * moveSpeed;
+player.y += Math.sin(angle) * moveSpeed;
+}
+}
+
+player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+player.y = Math.max(player.radius, Math.min(canvas.height - player.radius, player.y));
+if (player.invulnerable > 0) player.invulnerable--;
+
+let cleaned = false;
+for (let r = 0; r < ROWS; r++) {
+for (let c = 0; c < COLS; c++) {
+if (!grid[r][c]) {
+const dist = Math.hypot(player.x - (c * TILE_SIZE + 10), player.y - (r * TILE_SIZE + 10));
+if (dist <= player.cleanRadius) {
+grid[r][c] = true; cleanCount++; cleaned = true;
+}
+}
+}
+}
+
+if (cleaned) {
+if (particles.length < 40) particles.push({ x: player.x + (Math.random()-0.5)*40, y: player.y + (Math.random()-0.5)*40, life: 20 });
+updateUI();
+}
+
+if (cleanCount >= TOTAL_TILES) { level++; initLevel(level); return; }
+
+enemies.forEach(en => {
+en.changeDirTimer--;
+if (en.changeDirTimer <= 0) {
+const angle = en.type === 'rat' ? Math.atan2(player.y - en.y, player.x - en.x) + (Math.random() - 0.5) : Math.random() * Math.PI * 2;
+const speed = (en.type === 'rat' ? 2.8 : 4.2) + level * 0.35;
+en.vx = Math.cos(angle) * speed; en.vy = Math.sin(angle) * speed;
+en.changeDirTimer = en.type === 'rat' ? 45 : 20;
+}
+en.x += en.vx; en.y += en.vy;
+if (en.x < en.radius || en.x > canvas.width - en.radius) en.vx *= -1;
+if (en.y < en.radius || en.y > canvas.height - en.radius) en.vy *= -1;
+en.x = Math.max(en.radius, Math.min(canvas.width - en.radius, en.x));
+en.y = Math.max(en.radius, Math.min(canvas.height - en.radius, en.y));
+
+if (Math.hypot(player.x - en.x, player.y - en.y) < player.radius + en.radius - 4 && player.invulnerable <= 0) {
+player.hearts--; player.invulnerable = 75; updateUI();
+if (player.hearts <= 0) gameOver();
+}
+});
+
+for (let i = particles.length - 1; i >= 0; i--) {
+particles[i].y -= 1.5; particles[i].life--;
+if (particles[i].life <= 0) particles.splice(i, 1);
+}
+}
+
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+for (let r = 0; r < ROWS; r++) {
+for (let c = 0; c < COLS; c++) {
+ctx.fillStyle = grid[r][c] ? ((r + c) % 2 === 0 ? '#2ecc71' : '#27ae60') : ((r + c) % 2 === 0 ? '#4a3b32' : '#3e3129');
+ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+}
+}
+
+ctx.beginPath();
+ctx.arc(player.x, player.y, player.cleanRadius, 0, Math.PI * 2);
+ctx.fillStyle = 'rgba(255, 255, 255, 0.15)'; ctx.fill();
+ctx.strokeStyle = 'rgba(129, 236, 236, 0.5)'; ctx.lineWidth = 2; ctx.stroke();
+
+particles.forEach(p => { ctx.font = '14px Arial'; ctx.fillText('✨', p.x, p.y); });
+
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+enemies.forEach(en => {
+ctx.font = en.type === 'rat' ? '28px Arial' : '22px Arial';
+ctx.fillText(en.type === 'rat' ? '🐀' : '🪳', en.x, en.y);
+});
+
+if (player.invulnerable % 10 < 6) {
+ctx.font = '32px Arial';
+ctx.fillText('🦸', player.x, player.y);
+}
+}
+function gameLoop() { update(); draw(); if (isPlaying) animationId = requestAnimationFrame(gameLoop); }
+function gameOver() {
+isPlaying = false;
+overlayTitle.textContent = '💀 נגמרו לך הלבבות!';
+overlayDesc.innerHTML = `הגעת לשלב <b>${level}</b> וניקית <b>${progressEl.textContent}</b>.<br>רוצה לנסות שוב?`;
+startBtn.textContent = 'שחק שוב';
+overlay.style.display = 'flex';
+}
+startBtn.addEventListener('click', () => {
+level = 1; player.hearts = 10; initLevel(level);
+overlay.style.display = 'none'; isPlaying = true; gameLoop();
+});
+</script>
+</body>
+</html>
