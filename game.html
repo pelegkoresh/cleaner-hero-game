@@ -504,10 +504,8 @@ function update() {
   if (worldIndex(level) === 1) player.x += 0.3;   // מדבר: רוח קלה דוחפת את סטיב
   player.moved = moved;
   player.step = moved ? Math.round(Math.sin(performance.now() / 70) * 2) : 0;
-  // העיגול של הניקוי נשאר תמיד בתוך המפה, כדי שלא ייצא מהמסך
-  const edge = Math.min(player.cleanRadius, 200);
-  player.x = Math.max(edge, Math.min(LW - edge, player.x));
-  player.y = Math.max(edge, Math.min(LH - edge, player.y));
+  player.x = Math.max(player.radius, Math.min(LW - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(LH - player.radius, player.y));
   if (player.invulnerable > 0) player.invulnerable--;
   updateCamera();
   if (flash && flash.life > 0) flash.life--;
