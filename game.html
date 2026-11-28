@@ -147,9 +147,13 @@ const WORLDS = [
   { name: 'עולם הדשא',  dirtyA: '#4a3b32', dirtyB: '#3e3129', cleanA: '#2ecc71', cleanB: '#27ae60', bg: '#2c221e' },
   { name: 'עולם המדבר', dirtyA: '#8a6a3a', dirtyB: '#7a5c32', cleanA: '#f4d98a', cleanB: '#e8c96c', bg: '#5a4425' },
   { name: 'עולם השלג',  dirtyA: '#4b5666', dirtyB: '#414b5a', cleanA: '#f2f8ff', cleanB: '#d6e8f7', bg: '#2b323d' },
-  { name: 'עולם הנתר',  dirtyA: '#3a1010', dirtyB: '#2e0b0b', cleanA: '#ff7a1a', cleanB: '#e04e0b', bg: '#1d0707' }
+  { name: 'עולם הנתר',  dirtyA: '#3a1010', dirtyB: '#2e0b0b', cleanA: '#ff7a1a', cleanB: '#e04e0b', bg: '#1d0707' },
+  { name: 'עולם החלל',  dirtyA: '#1b1040', dirtyB: '#150b33', cleanA: '#7b5cff', cleanB: '#5a3fd6', bg: '#0c0820' }
 ];
-function worldIndex(stage) { return Math.min(WORLDS.length - 1, Math.floor((stage - 1) / 3)); }
+// כל שלב בעולם אחר: דשא, מדבר, שלג, נתר, חלל, ושוב מההתחלה
+function worldIndex(stage) { return (stage - 1) % WORLDS.length; }
+// כמה סבבי עולמות עברו (הקושי עולה עם הסבבים)
+function worldCycle(stage) { return Math.floor((stage - 1) / WORLDS.length); }
 
 // ---------- כסף, מטאטא, לבושים ----------
 const WIN_REWARD = 500;   // כסף אחרי כל ניצחון
@@ -387,7 +391,7 @@ function initLevel(lvl) {
   for (let r = 0; r < ROWS; r++) grid[r] = new Array(COLS).fill(false);
   player.x = LW / 2; player.y = LH / 2; player.invulnerable = 60; targetTouch = null;
   player.cleanRadius = cleanRadius();
-  const w = worldIndex(lvl);
+  const w = worldCycle(lvl);
   enemies = []; items = []; particles = [];
   const isBossStage = lvl % 4 === 0;   // כל 4 שלבים: בוס גדול לבד, בלי שאר היצורים
   if (isBossStage) {
@@ -410,7 +414,7 @@ function initLevel(lvl) {
     while (Math.hypot(px - player.x, py - player.y) < 200);
     pickup = { x: px, y: py, t: 0 };
   }
-  canvas.style.backgroundColor = WORLDS[w].bg;
+  canvas.style.backgroundColor = WORLDS[worldIndex(lvl)].bg;
   levelStartMs = performance.now(); playFrames = 0;
   updateUI();
 }
@@ -514,7 +518,7 @@ function update() {
   // ניצחון: כל המפה נוקתה, וגם הבוס (אם יש) נוקה
   if (cleanCount >= TOTAL_TILES && !enemies.some(e => e.type === 'boss')) { winLevel(); return; }
 
-  const w = worldIndex(level);
+  const w = worldCycle(level);
   enemies.forEach(en => {
     en.changeDirTimer--;
     if (en.changeDirTimer <= 0) {
