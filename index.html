@@ -133,7 +133,7 @@ function resizeGame() {
   const portrait = window.innerHeight > window.innerWidth;
   let cssW, cssH;
   if (portrait) { cssW = Math.floor(availW); cssH = Math.floor(availH); viewW = LW / 1.8; }
-  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = LW / 1.4; }   // מתקרבים: הכול גדול יותר על המסך
+  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = LW / 1.6; }   // מתקרבים: הכול גדול יותר על המסך
   viewH = viewW * cssH / cssW;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
