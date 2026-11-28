@@ -339,6 +339,9 @@ const POWER_FRAMES = 1200;   // כוח מיוחד נטען כל 20 שניות
 const POWER_LAST = 150;      // ומחזיק כ-2.5 שניות
 const player = { x: 400, y: 250, radius: 20, speed: 7.5, cleanRadius: HAND_RADIUS, hearts: 10, maxHearts: 10, invulnerable: 0, step: 0, dir: 0, powerFrames: 0 };
 let enemies = [], particles = [], targetTouch = null, items = [];
+let dusts = [], ambient = [];   // אבק מהניקוי (מסתיר את הג'וקים), וחלקיקי אווירה
+function makeAmbient() { return Array.from({ length: 40 }, () => ({ x: Math.random() * LW, y: Math.random() * LH, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6 })); }
+function isNightStage(lv) { return lv % 7 === 0 && lv % 4 !== 0; }   // כל 7 שלבים: לילה חשוך
 let flash = null, pickup = null;
 let levelStartMs = 0, playFrames = 0, powerCharge = 0;
 const keys = {};
@@ -392,7 +395,7 @@ function initLevel(lvl) {
   player.x = LW / 2; player.y = LH / 2; player.invulnerable = 60; targetTouch = null;
   player.cleanRadius = cleanRadius();
   const w = worldCycle(lvl);
-  enemies = []; items = []; particles = [];
+  enemies = []; items = []; particles = []; dusts = []; ambient = makeAmbient();
   const isBossStage = lvl % 4 === 0;   // כל 4 שלבים: בוס גדול לבד, בלי שאר היצורים
   if (isBossStage) {
     // בשלב בוס מקבלים לפחות 10 לבבות, כי הבוס קשה
@@ -448,6 +451,7 @@ function updateUI() {
 function update() {
   if (!isPlaying) return;
   playFrames++;
+  const sm = worldIndex(level) === 2 ? 0.8 : 1;   // שלג: הולכים לאט יותר
   let dx = 0, dy = 0;
   if (keys['arrowup'] || keys['w']) dy -= 1;
   if (keys['arrowdown'] || keys['s']) dy += 1;
@@ -456,22 +460,26 @@ function update() {
   let moved = false;
   if (dx !== 0 || dy !== 0) {
     if (dx !== 0 && dy !== 0) { dx *= 0.7071; dy *= 0.7071; }
-    player.x += dx * player.speed; player.y += dy * player.speed; moved = true;
+    player.x += dx * player.speed * sm; player.y += dy * player.speed * sm; moved = true;
     player.dir = Math.atan2(dy, dx);
   } else if (targetTouch) {
     const dist = Math.hypot(targetTouch.x - player.x, targetTouch.y - player.y);
     if (dist > 5) {
       const angle = Math.atan2(targetTouch.y - player.y, targetTouch.x - player.x);
       const moveSpeed = Math.min(player.speed * 1.15, dist);
-      player.x += Math.cos(angle) * moveSpeed; player.y += Math.sin(angle) * moveSpeed; moved = true;
+      player.x += Math.cos(angle) * moveSpeed * sm; player.y += Math.sin(angle) * moveSpeed * sm; moved = true;
       player.dir = angle;
     }
   }
+  if (worldIndex(level) === 1) player.x += 0.3;   // מדבר: רוח קלה דוחפת את סטיב
+  player.moved = moved;
   player.step = moved ? Math.round(Math.sin(performance.now() / 70) * 2) : 0;
   player.x = Math.max(player.radius, Math.min(LW - player.radius, player.x));
   player.y = Math.max(player.radius, Math.min(LH - player.radius, player.y));
   if (player.invulnerable > 0) player.invulnerable--;
   if (flash && flash.life > 0) flash.life--;
+  dusts.forEach(d => d.life--); dusts = dusts.filter(d => d.life > 0);
+  ambient.forEach(a => { a.x = (a.x + a.vx + LW) % LW; a.y = (a.y + a.vy + LH) % LH; });
   if (player.powerFrames > 0) player.powerFrames--;
   if (powerCharge < POWER_FRAMES) powerCharge++;
   player.cleanRadius = player.powerFrames > 0 ? cleanRadius() * 2.5 : cleanRadius();
@@ -483,6 +491,10 @@ function update() {
       if (dist <= player.cleanRadius) { grid[r][c] = true; cleanCount++; cleaned = true; }
     }
   }
+  if (cleaned && playFrames % 5 === 0 && dusts.length < 40) {
+    // אבק מהמטאטא: הג'וקים שבתוכו לא רואים אותך
+    dusts.push({ x: player.x + (Math.random() - 0.5) * player.cleanRadius, y: player.y + (Math.random() - 0.5) * player.cleanRadius, r: 40 + Math.random() * 40, life: 100, max: 100 });
+  }
   if (cleaned) {
     if (particles.length < 40) particles.push({ x: player.x + (Math.random()-0.5)*40, y: player.y + (Math.random()-0.5)*40, life: 20 });
   }
@@ -491,6 +503,7 @@ function update() {
   // פריטים שנופלים על המפה: לב (נותן חיים) ומטבע
   if (playFrames % 1500 === 900) spawnItem('heart');
   if (playFrames % 900 === 450) spawnItem('coin');
+  if (playFrames % 2100 === 300) spawnItem('box');
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]; it.t++;
     if (upgrades.includes('magnet') && Math.hypot(player.x - it.x, player.y - it.y) < 160) {
@@ -499,6 +512,7 @@ function update() {
     }
     if (Math.hypot(player.x - it.x, player.y - it.y) < player.radius + 20) {
       if (it.kind === 'heart') { player.hearts = Math.min(player.maxHearts, player.hearts + 1); flash = { text: 'נוסף לב ❤️', life: 90 }; }
+      else if (it.kind === 'box') { openBox(); }
       else { coins += 50; saveAll(); flash = { text: '+50 🪙', life: 90 }; }
       beep(988, 0.12, 'square'); items.splice(i, 1); updateUI();
     }
@@ -521,11 +535,12 @@ function update() {
   const w = worldCycle(level);
   enemies.forEach(en => {
     en.changeDirTimer--;
+    const hidden = dusts.some(d => Math.hypot(en.x - d.x, en.y - d.y) < d.r);
     if (en.changeDirTimer <= 0) {
       let angle, speed;
       const toPlayer = Math.atan2(player.y - en.y, player.x - en.x);
-      if (en.type === 'rat') { angle = toPlayer + (Math.random() - 0.5); speed = Math.min(6, 2.4 + level * 0.08 + w * 0.3); en.changeDirTimer = 45; }
-      else if (en.type === 'fast') { angle = toPlayer; speed = Math.min(7, 3.8 + level * 0.05); en.changeDirTimer = 15; }
+      if (en.type === 'rat') { angle = hidden ? Math.random() * Math.PI * 2 : toPlayer + (Math.random() - 0.5); speed = Math.min(6, 2.4 + level * 0.08 + w * 0.3); en.changeDirTimer = 45; }
+      else if (en.type === 'fast') { angle = hidden ? Math.random() * Math.PI * 2 : toPlayer; speed = Math.min(7, 3.8 + level * 0.05); en.changeDirTimer = 15; }
       else if (en.type === 'gold') { angle = toPlayer + Math.PI + (Math.random() - 0.5) * 0.6; speed = 4.5 + level * 0.03; en.changeDirTimer = 25; }
       else if (en.type === 'boss') { angle = Math.random() * Math.PI * 2; speed = en.hp < (3 + Math.floor(level / 20)) / 2 ? 3.2 : 1.8; en.changeDirTimer = 60; }
       else { angle = Math.random() * Math.PI * 2; speed = Math.min(6.5, 3.6 + level * 0.08 + w * 0.3); en.changeDirTimer = 20; }
@@ -563,6 +578,14 @@ function update() {
   }
 }
 
+function openBox() {
+  const r = Math.random();
+  if (r < 0.5) { coins += 200; saveAll(); flash = { text: '🎁 +200 🪙', life: 120 }; }
+  else if (r < 0.75) { player.hearts = player.maxHearts; flash = { text: '🎁 לבבות מלאים ❤️', life: 120 }; }
+  else { powerCharge = POWER_FRAMES; flash = { text: '🎁 הכוח המיוחד מוכן ⚡', life: 120 }; }
+  beep(1046, 0.2, 'triangle'); updateUI();
+}
+
 function winLevel() {
   if (level >= MAX_LEVEL) { gameWon(); return; }
   const secs = (performance.now() - levelStartMs) / 1000;
@@ -578,7 +601,7 @@ function winLevel() {
 
 function drawBroom() {
   const L = 52 + 2 * Math.min(broom, 20);
-  const a = player.dir;
+  const a = player.dir + (player.moved ? Math.sin(performance.now() / 110) * 0.25 : 0);
   const sx = player.x + Math.cos(a) * 14, sy = player.y + Math.sin(a) * 14;
   const ex = player.x + Math.cos(a) * (14 + L), ey = player.y + Math.sin(a) * (14 + L);
   ctx.lineCap = 'round'; ctx.strokeStyle = '#5c3317'; ctx.lineWidth = 6;
@@ -600,6 +623,11 @@ function draw() {
     ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : (even ? W.dirtyA : W.dirtyB);
     ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
   }
+  // חלקיקי אווירה לפי העולם: כוכבים בחלל, חול במדבר, שלג בשלג
+  const amb = worldIndex(level);
+  ctx.fillStyle = amb === 1 ? 'rgba(244,217,138,0.6)' : amb === 4 ? 'rgba(255,255,255,0.8)' : amb === 2 ? 'rgba(255,255,255,0.7)' : 'rgba(200,255,200,0.25)';
+  ambient.forEach(a => { ctx.beginPath(); ctx.arc(a.x, a.y, amb === 4 ? 1.2 : 1.8, 0, Math.PI * 2); ctx.fill(); });
+
   ctx.beginPath(); ctx.arc(player.x, player.y, player.cleanRadius, 0, Math.PI * 2);
   ctx.fillStyle = player.powerFrames > 0 ? 'rgba(255, 209, 102, 0.28)' : 'rgba(255, 255, 255, 0.18)'; ctx.fill();
   ctx.strokeStyle = player.powerFrames > 0 ? '#ffd166' : 'rgba(129, 236, 236, 0.9)'; ctx.lineWidth = 3; ctx.stroke();
@@ -609,7 +637,7 @@ function draw() {
   items.forEach(it => {
     const pulse = 1 + Math.sin(it.t / 8) * 0.12;
     ctx.font = (30 * pulse) + 'px Arial';
-    ctx.fillText(it.kind === 'heart' ? '❤️' : '🪙', it.x, it.y);
+    ctx.fillText(it.kind === 'heart' ? '❤️' : it.kind === 'box' ? '🎁' : '🪙', it.x, it.y);
   });
   enemies.forEach(en => {
     const isRat = en.type === 'rat', isFast = en.type === 'fast', isBoss = en.type === 'boss', isGold = en.type === 'gold';
@@ -618,12 +646,21 @@ function draw() {
     ctx.lineWidth = isBoss ? 5 : 3;
     ctx.strokeStyle = isRat ? '#ffffff' : isFast ? '#ffa028' : isGold ? '#ffd700' : '#ff2a2a'; ctx.stroke();
     ctx.font = (isRat ? 54 : isFast ? 60 : isGold ? 56 : isBoss ? 170 : 66) + 'px Arial';
-    ctx.fillText(isRat ? '🐀' : isFast ? '🦗' : isGold ? '🪲' : '🪳', en.x, en.y);
+    const sym = isRat ? '🐀' : isFast ? '🦗' : isGold ? '🪲' : isBoss ? '🪳' : '🪳';
+    ctx.save(); ctx.translate(en.x, en.y);
+    ctx.rotate(Math.sin(playFrames / 5 + en.x) * (isBoss ? 0.03 : 0.12));   // רגליים שזזות
+    ctx.fillText(sym, 0, 0); ctx.restore();
     if (isBoss) {
       const bw = 160, bx = en.x - bw / 2, by = en.y - en.radius - 26, maxHp = 3 + Math.floor(level / 20);
       ctx.fillStyle = '#333'; ctx.fillRect(bx, by, bw, 12);
       ctx.fillStyle = '#e74c3c'; ctx.fillRect(bx, by, bw * Math.max(0, en.hp) / maxHp, 12);
     }
+  });
+  // האבק מכסה את הג'וקים (הם נראים דרכו בערפול)
+  dusts.forEach(d => {
+    const k = d.life / d.max;
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r * (1 + (1 - k) * 0.2), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(210,190,160,' + (0.12 + 0.3 * k).toFixed(3) + ')'; ctx.fill();
   });
   if (player.invulnerable % 10 < 6) {
     // צל על הרצפה נותן עומק לדמות
@@ -632,6 +669,12 @@ function draw() {
     drawSteve(ctx, player.x, player.y, 2, currentSkin(), player.step);
   }
   if (hasBroom) drawBroom(); // המטאטא תמיד מוצג, גם כשהדמות מהבהבת אחרי פגיעה
+  // לילה: חושך עם פנס סביב סטיב
+  if (isNightStage(level)) {
+    const g = ctx.createRadialGradient(player.x, player.y, 70, player.x, player.y, 170);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.93)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, LW, LH);
+  }
   if (pickup) {
     const pulse = 1 + Math.sin(pickup.t / 8) * 0.12;
     ctx.beginPath(); ctx.arc(pickup.x, pickup.y, 26 * pulse, 0, Math.PI * 2);
@@ -799,7 +842,7 @@ function restoreRun(lv) {
   player.x = r.px; player.y = r.py; player.invulnerable = 60; player.powerFrames = 0;
   powerCharge = r.powerCharge; playFrames = r.playFrames;
   levelStartMs = performance.now() - r.elapsed;
-  enemies = r.enemies; items = r.items; pickup = r.pickup; particles = []; targetTouch = null;
+  enemies = r.enemies; items = r.items; pickup = r.pickup; particles = []; dusts = []; ambient = makeAmbient(); targetTouch = null;
   player.cleanRadius = cleanRadius();
   canvas.style.backgroundColor = WORLDS[worldIndex(level)].bg;
   updateUI();
