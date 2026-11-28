@@ -368,11 +368,15 @@ function initLevel(lvl) {
   player.cleanRadius = cleanRadius();
   const w = worldIndex(lvl);
   enemies = []; items = []; particles = [];
-  // מעט עכברים, וג'וקים שגדלים עם השלבים (עם תקרה)
-  for (let i = 0; i < Math.min(20, 2 + Math.floor(lvl / 3) + w); i++) spawnEnemy('rat');
-  const fastShare = lvl >= 20 ? 0.25 : 0;   // משלב 20 מופיעים ג'וקים מהירים
-  for (let i = 0; i < Math.min(60, 2 + Math.floor(lvl * 0.8) + w * 2); i++) spawnEnemy(Math.random() < fastShare ? 'fast' : 'roach');
-  if (lvl % 10 === 0) spawnEnemy('boss');   // בוס בכל 10 שלבים
+  const isBossStage = lvl % 4 === 0;   // כל 4 שלבים: בוס גדול לבד, בלי שאר היצורים
+  if (isBossStage) {
+    spawnEnemy('boss');
+  } else {
+    // מעט עכברים, וג'וקים שגדלים עם השלבים (עם תקרה)
+    for (let i = 0; i < Math.min(20, 2 + Math.floor(lvl / 3) + w); i++) spawnEnemy('rat');
+    const fastShare = lvl >= 20 ? 0.25 : 0;   // משלב 20 מופיעים ג'וקים מהירים
+    for (let i = 0; i < Math.min(60, 2 + Math.floor(lvl * 0.8) + w * 2); i++) spawnEnemy(Math.random() < fastShare ? 'fast' : 'roach');
+  }
   pickup = null;
   if (!hasBroom) {
     let px, py;
@@ -386,11 +390,11 @@ function initLevel(lvl) {
 }
 
 function spawnEnemy(type) {
-  const rad = { rat: 20, roach: 25, fast: 22, boss: 60 }[type];
+  const rad = { rat: 20, roach: 25, fast: 22, boss: 80 }[type];
   let ex, ey;
   do { ex = Math.random() * (LW - 2 * rad - 20) + rad + 10; ey = Math.random() * (LH - 2 * rad - 20) + rad + 10; }
   while (Math.hypot(ex - player.x, ey - player.y) < 150 + rad);
-  enemies.push({ type, x: ex, y: ey, vx: 0, vy: 0, radius: rad, changeDirTimer: 0, hp: type === 'boss' ? 3 : 1 });
+  enemies.push({ type, x: ex, y: ey, vx: 0, vy: 0, radius: rad, changeDirTimer: 0, hp: type === 'boss' ? 3 + Math.floor(level / 20) : 1 });
 }
 
 function spawnItem(kind) {
@@ -567,16 +571,16 @@ function draw() {
   });
   enemies.forEach(en => {
     const isRat = en.type === 'rat', isFast = en.type === 'fast', isBoss = en.type === 'boss';
-    ctx.beginPath(); ctx.arc(en.x, en.y, en.radius + (isBoss ? 12 : 8), 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(en.x, en.y, en.radius + (isBoss ? 14 : 8), 0, Math.PI * 2);
     ctx.fillStyle = isRat ? 'rgba(255,255,255,0.35)' : isFast ? 'rgba(255,160,40,0.45)' : 'rgba(255,40,40,0.45)'; ctx.fill();
     ctx.lineWidth = isBoss ? 5 : 3;
     ctx.strokeStyle = isRat ? '#ffffff' : isFast ? '#ffa028' : '#ff2a2a'; ctx.stroke();
-    ctx.font = (isRat ? 54 : isFast ? 60 : isBoss ? 130 : 66) + 'px Arial';
+    ctx.font = (isRat ? 54 : isFast ? 60 : isBoss ? 170 : 66) + 'px Arial';
     ctx.fillText(isRat ? '🐀' : isFast ? '🦗' : '🪳', en.x, en.y);
     if (isBoss) {
-      const bw = 120, bx = en.x - bw / 2, by = en.y - en.radius - 22;
-      ctx.fillStyle = '#333'; ctx.fillRect(bx, by, bw, 10);
-      ctx.fillStyle = '#e74c3c'; ctx.fillRect(bx, by, bw * Math.max(0, en.hp) / 3, 10);
+      const bw = 160, bx = en.x - bw / 2, by = en.y - en.radius - 26, maxHp = 3 + Math.floor(level / 20);
+      ctx.fillStyle = '#333'; ctx.fillRect(bx, by, bw, 12);
+      ctx.fillStyle = '#e74c3c'; ctx.fillRect(bx, by, bw * Math.max(0, en.hp) / maxHp, 12);
     }
   });
   if (player.invulnerable % 10 < 6) {
