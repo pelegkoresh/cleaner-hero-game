@@ -1,4 +1,4 @@
-<!-- v10.19 - 28.11.2026 -->
+<!-- v10.20 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -694,6 +694,8 @@ function drawBroom() {
 function draw() {
   ctx.setTransform(pxScale, 0, 0, pxScale, -camX * pxScale, -camY * pxScale);
   ctx.clearRect(0, 0, LW, LH);
+  // כל הציור נחתך בתוך קווי המפה: שום דבר (עיגול, מטאטא, פנס) לא יוצא החוצה
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, LW, LH); ctx.clip();
   const W = WORLDS[worldIndex(level)];
   // מסביב למפה: צבע הרקע של העולם (כדי שלא יהיה לבן)
   ctx.fillStyle = isGreyStage(level) ? '#5c6068' : W.bg;
@@ -774,6 +776,7 @@ function draw() {
     ctx.fillText(flash.text, camX + viewW / 2, camY + 60);
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
+  ctx.restore();
 }
 
 function gameLoop() { update(); draw(); if (isPlaying) animationId = requestAnimationFrame(gameLoop); }
@@ -969,6 +972,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.19</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.20</div>
 </body>
 </html>
