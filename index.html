@@ -1,4 +1,4 @@
-<!-- v10.11 - 28.11.2026 (from cloud session, 8625646) -->
+<!-- v4 - 27.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -669,10 +669,6 @@ function draw() {
       ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
   }
-  // חלקיקי אווירה לפי העולם: כוכבים בחלל, חול במדבר, שלג בשלג
-  const amb = worldIndex(level);
-  ctx.fillStyle = amb === 1 ? 'rgba(244,217,138,0.6)' : amb === 4 ? 'rgba(255,255,255,0.8)' : amb === 2 ? 'rgba(255,255,255,0.7)' : 'rgba(200,255,200,0.25)';
-  if (!isGreyStage(level)) ambient.forEach(a => { ctx.beginPath(); ctx.arc(a.x, a.y, amb === 4 ? 1.2 : 1.8, 0, Math.PI * 2); ctx.fill(); });
 
   ctx.beginPath(); ctx.arc(player.x, player.y, player.cleanRadius, 0, Math.PI * 2);
   ctx.fillStyle = player.powerFrames > 0 ? 'rgba(255, 209, 102, 0.28)' : 'rgba(255, 255, 255, 0.18)'; ctx.fill();
