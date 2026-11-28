@@ -501,9 +501,9 @@ function update() {
       if (dist <= player.cleanRadius) { grid[r][c] = true; cleanCount++; cleaned = true; }
     }
   }
-  if (cleaned && playFrames % 5 === 0 && dusts.length < 40) {
-    // אבק מהמטאטא: הג'וקים שבתוכו לא רואים אותך
-    dusts.push({ x: player.x + (Math.random() - 0.5) * player.cleanRadius, y: player.y + (Math.random() - 0.5) * player.cleanRadius, r: (upgrades.includes('dust') ? 60 : 40) + Math.random() * 40, life: 100, max: 100 });
+  if (player.moved && playFrames % 3 === 0 && dusts.length < 80) {
+    // שביל של אבק מאחורי סטיב: ככל שהוא הולך, נשאר שביל אבק, והג'וקים שלידו לא רואים אותו
+    dusts.push({ x: player.x + (Math.random() - 0.5) * 10, y: player.y + (Math.random() - 0.5) * 10, r: (upgrades.includes('dust') ? 30 : 22) + Math.random() * 12, life: 90, max: 90 });
   }
   if (cleaned) {
     if (particles.length < 40) particles.push({ x: player.x + (Math.random()-0.5)*40, y: player.y + (Math.random()-0.5)*40, life: 20 });
