@@ -1,4 +1,4 @@
-<!-- v10.23 - 28.11.2026 -->
+<!-- v10.24 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -134,10 +134,11 @@ function updateCamera() {
 function resizeGame() {
   const availW = Math.max(200, window.innerWidth - 8);
   const availH = Math.max(150, window.innerHeight - uiBar.offsetHeight - 8);
-  const portrait = window.innerHeight > window.innerWidth;
-  let cssW, cssH;
-  if (portrait) { cssW = Math.floor(availW); cssH = Math.floor(availH); viewW = Math.min(444, LH * cssW / cssH); }   // בטלפון בעמידה: המפה מלאה לגובה בלי שטח ריק
-  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = 500; }   // מתקרבים: הכול גדול יותר על המסך
+  // המשחק תמיד לגובה: עמודה גבוהה שנכנסת בתוך המסך מלמעלה למטה (גם כשהטלפון מונח לרוחב)
+  let cssH = Math.floor(availH);
+  let cssW = Math.min(Math.floor(availW), Math.floor(cssH * 0.6));
+  const portrait = cssW < 500;
+  viewW = Math.min(444, LH * cssW / cssH);
   viewH = viewW * cssH / cssW;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
@@ -966,6 +967,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.23</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.24</div>
 </body>
 </html>
