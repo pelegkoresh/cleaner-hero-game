@@ -344,6 +344,8 @@ function drawSteve(c, cx, cy, u, sk, step) {
 
 // ---------- משחק ----------
 let grid = [], cleanCount = 0, level = 1, isPlaying = false, animationId;
+let thick = [], passes = [];   // לכלוך עבה (אפור): צריך לשפשף אותו זמן רב יותר
+const THICK_NEED = 20;         // כמה פריימים צריך לשפשף כל אריח עבה
 const POWER_FRAMES = 1200;   // כוח מיוחד נטען כל 20 שניות
 const POWER_LAST = 150;      // ומחזיק כ-2.5 שניות
 const player = { x: 400, y: 250, radius: 20, speed: 7.5, cleanRadius: HAND_RADIUS, hearts: 10, maxHearts: 10, invulnerable: 0, step: 0, dir: 0, powerFrames: 0 };
@@ -399,8 +401,12 @@ function usePower() {
 }
 
 function initLevel(lvl) {
-  grid = []; cleanCount = 0;
-  for (let r = 0; r < ROWS; r++) grid[r] = new Array(COLS).fill(false);
+  grid = []; cleanCount = 0; thick = []; passes = [];
+  for (let r = 0; r < ROWS; r++) {
+    grid[r] = new Array(COLS).fill(false);
+    thick[r] = Array.from({ length: COLS }, () => Math.random() < 0.35);
+    passes[r] = new Array(COLS).fill(0);
+  }
   player.x = LW / 2; player.y = LH / 2; player.invulnerable = 60; targetTouch = null;
   player.cleanRadius = cleanRadius();
   if (upgrades.includes('hearts') && player.hearts < player.maxHearts) player.hearts++;   // לב נוסף בכל שלב
@@ -498,7 +504,11 @@ function update() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     if (!grid[r][c]) {
       const dist = Math.hypot(player.x - (c * TILE_SIZE + 10), player.y - (r * TILE_SIZE + 10));
-      if (dist <= player.cleanRadius) { grid[r][c] = true; cleanCount++; cleaned = true; }
+      if (dist <= player.cleanRadius) {
+        cleaned = true;
+        if (thick[r][c]) passes[r][c]++;
+        if (!thick[r][c] || passes[r][c] >= THICK_NEED) { grid[r][c] = true; cleanCount++; }
+      }
     }
   }
   if (player.moved && playFrames % 3 === 0 && dusts.length < 80) {
@@ -633,6 +643,12 @@ function draw() {
     const even = (r + c) % 2 === 0;
     ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : (even ? W.dirtyA : W.dirtyB);
     ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    if (!grid[r][c] && thick[r] && thick[r][c]) {
+      // לכלוך עבה: אפור, ויורד בהדרגה ככל שמשפשפים
+      const k = passes[r][c] / THICK_NEED;
+      ctx.fillStyle = 'rgba(110,110,120,' + (0.55 - 0.4 * k).toFixed(3) + ')';
+      ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
   }
   // חלקיקי אווירה לפי העולם: כוכבים בחלל, חול במדבר, שלג בשלג
   const amb = worldIndex(level);
@@ -832,6 +848,7 @@ function saveRun() {
   const gridStr = grid.map(row => row.map(v => (v ? '1' : '0')).join('')).join('');
   saveVal('cleanerRun', {
     level, gridStr, cleanCount, hearts: player.hearts, maxHearts: player.maxHearts,
+    thickStr: thick.map(row => row.map(v => (v ? '1' : '0')).join('')).join(''), passes,
     px: player.x, py: player.y, powerCharge, playFrames,
     elapsed: performance.now() - levelStartMs,
     enemies: enemies.map(e => ({ type: e.type, x: e.x, y: e.y, vx: e.vx, vy: e.vy, hp: e.hp, radius: e.radius, changeDirTimer: e.changeDirTimer })),
@@ -849,6 +866,16 @@ function restoreRun(lv) {
     for (let c = 0; c < COLS; c++) grid[row][c] = r.gridStr[row * COLS + c] === '1';
   }
   level = r.level; cleanCount = r.cleanCount;
+  if (typeof r.thickStr === 'string' && r.thickStr.length === ROWS * COLS && Array.isArray(r.passes)) {
+    thick = []; passes = r.passes;
+    for (let row = 0; row < ROWS; row++) {
+      thick[row] = [];
+      for (let c = 0; c < COLS; c++) thick[row][c] = r.thickStr[row * COLS + c] === '1';
+    }
+  } else {
+    thick = Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => false));
+    passes = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
+  }
   player.hearts = r.hearts; player.maxHearts = r.maxHearts;
   player.x = r.px; player.y = r.py; player.invulnerable = 60; player.powerFrames = 0;
   powerCharge = r.powerCharge; playFrames = r.playFrames;
