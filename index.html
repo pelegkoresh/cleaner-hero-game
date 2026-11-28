@@ -1,4 +1,4 @@
-<!-- v10.9 - 28.11.2026 (from cloud session, a72adf9) -->
+<!-- v10.11 - 28.11.2026 (from cloud session, 8625646) -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -120,20 +120,32 @@ const COLS = LW / TILE_SIZE;
 const ROWS = LH / TILE_SIZE;
 const TOTAL_TILES = COLS * ROWS;
 let pxScale = 1;
+// מצלמה: בטלפון בעמידה מתקרבים לסטיב כך שהכול גדול יותר ונראה טוב יותר
+// viewW/viewH = כמה עולם רואים על המסך. בטלפון בעמידה רואים פחות עולם, והתמונה גדולה יותר והמסך גבוה יותר.
+let camX = 0, camY = 0, viewW = LW, viewH = LH;
+function updateCamera() {
+  camX = viewW >= LW ? (LW - viewW) / 2 : Math.max(0, Math.min(LW - viewW, player.x - viewW / 2));
+  camY = viewH >= LH ? (LH - viewH) / 2 : Math.max(0, Math.min(LH - viewH, player.y - viewH / 2));
+}
 
 function resizeGame() {
   const availW = Math.max(200, window.innerWidth - 8);
   const availH = Math.max(150, window.innerHeight - uiBar.offsetHeight - 8);
-  const sc = Math.min(availW / LW, availH / LH);
-  const cssW = Math.floor(LW * sc), cssH = Math.floor(LH * sc);
+  const portrait = window.innerHeight > window.innerWidth;
+  let cssW, cssH;
+  if (portrait) { cssW = Math.floor(availW); cssH = Math.floor(availH); viewW = LW / 1.8; }
+  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = LW / 1.4; }   // מתקרבים: הכול גדול יותר על המסך
+  viewH = viewW * cssH / cssW;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
   uiBar.style.width = cssW + 'px';
+  uiBar.style.flexWrap = portrait ? 'wrap' : 'nowrap';   // בטלפון השורה העליונה נשברת לשתי שורות ולא נחתכת
   uiBar.style.fontSize = Math.max(11, Math.min(16, cssW / 55)) + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  pxScale = (cssW / LW) * dpr;
-  canvas.width = Math.round(LW * pxScale); canvas.height = Math.round(LH * pxScale);
+  pxScale = (cssW / viewW) * dpr;
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
   overlay.style.fontSize = Math.max(11, Math.min(18, cssW / 45)) + 'px';
+  updateCamera();
   if (typeof draw === 'function' && typeof grid !== 'undefined') draw();
 }
 window.addEventListener('resize', resizeGame);
@@ -386,7 +398,8 @@ window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 
 function getCanvasPos(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  return { x: (clientX - rect.left) * (LW / rect.width), y: (clientY - rect.top) * (LH / rect.height) };
+  // ממיר את מיקום המגע לקואורדינטות של העולם, כולל המצלמה
+  return { x: camX + (clientX - rect.left) * (viewW / rect.width), y: camY + (clientY - rect.top) * (viewH / rect.height) };
 }
 canvas.addEventListener('touchstart', e => { e.preventDefault(); targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
 canvas.addEventListener('touchmove', e => { e.preventDefault(); targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
@@ -497,6 +510,7 @@ function update() {
   player.x = Math.max(player.radius, Math.min(LW - player.radius, player.x));
   player.y = Math.max(player.radius, Math.min(LH - player.radius, player.y));
   if (player.invulnerable > 0) player.invulnerable--;
+  updateCamera();
   if (flash && flash.life > 0) flash.life--;
   dusts.forEach(d => d.life--); dusts = dusts.filter(d => d.life > 0);
   ambient.forEach(a => { a.x = (a.x + a.vx + LW) % LW; a.y = (a.y + a.vy + LH) % LH; });
@@ -640,7 +654,7 @@ function drawBroom() {
 }
 
 function draw() {
-  ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+  ctx.setTransform(pxScale, 0, 0, pxScale, -camX * pxScale, -camY * pxScale);
   ctx.clearRect(0, 0, LW, LH);
   const W = WORLDS[worldIndex(level)];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
@@ -717,7 +731,7 @@ function draw() {
   if (flash && flash.life > 0) {
     ctx.font = 'bold 30px Arial'; ctx.fillStyle = '#ffd166';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
-    ctx.fillText(flash.text, LW / 2, 60);
+    ctx.fillText(flash.text, camX + viewW / 2, camY + 60);
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
 }
@@ -914,6 +928,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.9</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.11</div>
 </body>
 </html>
