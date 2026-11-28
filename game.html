@@ -33,7 +33,8 @@ button { background: #00b894; color: white; border: none; padding: 12px 26px; fo
 button:disabled { background: #555; cursor: default; }
 button.alt { background: #6c5ce7; }
 #skin-panel { display: none; flex-direction: column; align-items: center; max-height: 100%; overflow-y: auto; }
-#skin-list { display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: 6px; margin: 6px 0; }
+#skin-list { display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: 6px; margin: 6px 0; max-width: 100%; box-sizing: border-box; }
+#cat-tabs { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; }
 .skin-opt { background: #1f2a4a; border: 3px solid #0f3460; border-radius: 8px; padding: 3px; cursor: pointer; font-size: 11px; display: flex; flex-direction: column; align-items: center; }
 .skin-opt.sel { border-color: #ffd166; }
 .skin-opt canvas { border: none; background: transparent; border-radius: 0; }
@@ -689,11 +690,12 @@ function buildSkinList() {
   tabs.appendChild(prepBtn);
   skinList.innerHTML = '';
   if (shopCat === 'prep') {
+    skinList.style.gridTemplateColumns = 'repeat(auto-fit, minmax(110px, 130px))';
     UPGRADES.forEach(u => {
       const have = upgrades.includes(u.id);
       const d = document.createElement('div');
       d.className = 'skin-opt' + (have ? ' sel' : '');
-      d.style.width = '130px'; d.style.padding = '8px';
+      d.style.padding = '8px'; d.style.fontSize = '12px'; d.style.lineHeight = '1.3';
       d.innerHTML = '<div style="font-size:26px">' + u.icon + '</div><div>' + u.name + '</div><div style="font-size:11px">' + u.desc + '</div><div>' + (have ? 'נקנה ✔' : PRICE + ' 🪙') + '</div>';
       d.addEventListener('click', () => {
         if (have) { showMsg('כבר קנית את זה'); return; }
@@ -706,6 +708,7 @@ function buildSkinList() {
     });
     return;
   }
+  skinList.style.gridTemplateColumns = '';
   CATS[shopCat].forEach((item, i) => {
     const isOwned = owned[shopCat].includes(i);
     const isEq = equip[shopCat] === i;
