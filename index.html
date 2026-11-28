@@ -370,6 +370,8 @@ function initLevel(lvl) {
   enemies = []; items = []; particles = [];
   const isBossStage = lvl % 4 === 0;   // כל 4 שלבים: בוס גדול לבד, בלי שאר היצורים
   if (isBossStage) {
+    // בשלב בוס מקבלים לפחות 10 לבבות, כי הבוס קשה
+    if (player.hearts < 10) player.hearts = 10;
     spawnEnemy('boss');
   } else {
     // מעט עכברים, וג'וקים שגדלים עם השלבים (עם תקרה)
