@@ -39,7 +39,10 @@ button.alt { background: #6c5ce7; }
 .skin-opt.sel { border-color: #ffd166; }
 .skin-opt canvas { border: none; background: transparent; border-radius: 0; }
 .controls-hint { position: absolute; bottom: 2px; left: 0; right: 0; color: #a0aec0; font-size: 12px; text-align: center; pointer-events: none; }
-#shop-msg { color: #ffd166; font-size: 14px; min-height: 18px; }
+#shop-msg { color: #ffd166; font-size: 13px; min-height: 16px; }
+#skin-panel h2 { font-size: 18px; margin: 0; }
+#skin-panel button { padding: 6px 14px; font-size: 14px; margin-top: 4px; }
+#skin-panel .skin-opt { font-size: 10px; padding: 2px; }
 </style>
 </head>
 <body>
@@ -690,12 +693,12 @@ function buildSkinList() {
   tabs.appendChild(prepBtn);
   skinList.innerHTML = '';
   if (shopCat === 'prep') {
-    skinList.style.gridTemplateColumns = 'repeat(auto-fit, minmax(110px, 130px))';
+    skinList.style.gridTemplateColumns = 'repeat(auto-fit, minmax(96px, 112px))';
     UPGRADES.forEach(u => {
       const have = upgrades.includes(u.id);
       const d = document.createElement('div');
       d.className = 'skin-opt' + (have ? ' sel' : '');
-      d.style.padding = '8px'; d.style.fontSize = '12px'; d.style.lineHeight = '1.3';
+      d.style.padding = '5px'; d.style.fontSize = '11px'; d.style.lineHeight = '1.25';
       d.innerHTML = '<div style="font-size:26px">' + u.icon + '</div><div>' + u.name + '</div><div style="font-size:11px">' + u.desc + '</div><div>' + (have ? 'נקנה ✔' : PRICE + ' 🪙') + '</div>';
       d.addEventListener('click', () => {
         if (have) { showMsg('כבר קנית את זה'); return; }
@@ -714,7 +717,7 @@ function buildSkinList() {
     const isEq = equip[shopCat] === i;
     const d = document.createElement('div');
     d.className = 'skin-opt' + (isEq ? ' sel' : '');
-    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 80; cv.style.width = '40px'; cv.style.height = '80px';
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 80; cv.style.width = '30px'; cv.style.height = '60px';
     drawSteve(cv.getContext('2d'), 20, 44, 2, composeSkin(Object.assign({}, equip, { [shopCat]: i })), 0);
     const lb = document.createElement('div'); lb.textContent = item.name;
     const st = document.createElement('div');
