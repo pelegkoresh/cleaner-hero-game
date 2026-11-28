@@ -1,4 +1,4 @@
-<!-- v10.24 - 28.11.2026 -->
+<!-- v10.25 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -132,19 +132,22 @@ function updateCamera() {
 }
 
 function resizeGame() {
+  // קודם מקבעים את השורה העליונה (שתישבר לשורות), ורק אז מודדים כמה מקום נשאר למשחק
+  uiBar.style.flexWrap = 'wrap';
+  uiBar.style.fontSize = '11px';
   const availW = Math.max(200, window.innerWidth - 8);
-  const availH = Math.max(150, window.innerHeight - uiBar.offsetHeight - 8);
   // המשחק תמיד לגובה: עמודה גבוהה שנכנסת בתוך המסך מלמעלה למטה (גם כשהטלפון מונח לרוחב)
-  let cssH = Math.floor(availH);
-  let cssW = Math.min(Math.floor(availW), Math.floor(cssH * 0.6));
+  // השורה העליונה נמדדת אחרי שנקבע לה הרוחב הסופי, כך שהמשחק לא יוצא מהמסך
+  uiBar.style.width = Math.min(availW, 340) + 'px';   // רוחב קבוע לשורה העליונה, כך שגובהה לא משתנה אחרי המדידה
+  const barH = uiBar.offsetHeight;
+  const availH = Math.max(150, window.innerHeight - barH - 8);
+  const cssH = Math.floor(availH);
+  const cssW = Math.min(Math.floor(availW), Math.floor(cssH * 0.6));
   const portrait = cssW < 500;
   viewW = Math.min(444, LH * cssW / cssH);
   viewH = viewW * cssH / cssW;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
-  uiBar.style.width = cssW + 'px';
-  uiBar.style.flexWrap = portrait ? 'wrap' : 'nowrap';   // בטלפון השורה העליונה נשברת לשתי שורות ולא נחתכת
-  uiBar.style.fontSize = Math.max(11, Math.min(16, cssW / 55)) + 'px';
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   pxScale = (cssW / viewW) * dpr;
   canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
@@ -967,6 +970,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.24</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.25</div>
 </body>
 </html>
