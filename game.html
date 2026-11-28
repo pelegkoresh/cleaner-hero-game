@@ -1,4 +1,4 @@
-<!-- v10.22 - 28.11.2026 -->
+<!-- v10.23 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -162,14 +162,32 @@ function saveVal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 
 // ---------- עולמות ----------
 const WORLDS = [
-  { name: 'עולם הדשא',  dirtyA: '#4a3b32', dirtyB: '#3e3129', cleanA: '#2ecc71', cleanB: '#27ae60', bg: '#2c221e' },
-  { name: 'עולם המדבר', dirtyA: '#8a6a3a', dirtyB: '#7a5c32', cleanA: '#f4d98a', cleanB: '#e8c96c', bg: '#5a4425' },
-  { name: 'עולם השלג',  dirtyA: '#4b5666', dirtyB: '#414b5a', cleanA: '#f2f8ff', cleanB: '#d6e8f7', bg: '#2b323d' },
-  { name: 'עולם הנתר',  dirtyA: '#3a1010', dirtyB: '#2e0b0b', cleanA: '#ff7a1a', cleanB: '#e04e0b', bg: '#1d0707' },
-  { name: 'עולם החלל',  dirtyA: '#1b1040', dirtyB: '#150b33', cleanA: '#7b5cff', cleanB: '#5a3fd6', bg: '#0c0820' }
+  { id: 'grass',  name: 'עולם הדשא',  dirtyA: '#4a3b32', dirtyB: '#3e3129', cleanA: '#2ecc71', cleanB: '#27ae60', bg: '#2c221e' },
+  { id: 'desert', name: 'עולם המדבר', dirtyA: '#8a6a3a', dirtyB: '#7a5c32', cleanA: '#f4d98a', cleanB: '#e8c96c', bg: '#5a4425' },
+  { id: 'snow',   name: 'עולם השלג',  dirtyA: '#4b5666', dirtyB: '#414b5a', cleanA: '#f2f8ff', cleanB: '#d6e8f7', bg: '#2b323d' },
+  { id: 'nether', name: 'עולם הנתר',  dirtyA: '#3a1010', dirtyB: '#2e0b0b', cleanA: '#ff7a1a', cleanB: '#e04e0b', bg: '#1d0707' },
+  { id: 'space',  name: 'עולם החלל',  dirtyA: '#1b1040', dirtyB: '#150b33', cleanA: '#7b5cff', cleanB: '#5a3fd6', bg: '#0c0820' },
+  { id: 'sea',    name: 'עולם הים',   dirtyA: '#1f3b57', dirtyB: '#183049', cleanA: '#3fd0c9', cleanB: '#2aa9a3', bg: '#0d2233' },
+  { id: 'jungle', name: "עולם הג'ונגל", dirtyA: '#2d4a22', dirtyB: '#24391a', cleanA: '#8bd646', cleanB: '#6fb02e', bg: '#152410' },
+  { id: 'cloud',  name: 'עולם הענן',  dirtyA: '#9aa7b8', dirtyB: '#8c99aa', cleanA: '#ffffff', cleanB: '#e6f2ff', bg: '#6f7f96' },
+  { id: 'lava',   name: 'עולם הלבה',  dirtyA: '#4a1a0a', dirtyB: '#3c1407', cleanA: '#ffb703', cleanB: '#fb8500', bg: '#1a0700' }
 ];
 // כל שלב בעולם אחר: דשא, מדבר, שלג, נתר, חלל, ושוב מההתחלה
-function worldIndex(stage) { return (stage - 1) % WORLDS.length; }
+const worldOrders = {};
+function worldOrder(cyc) {
+  if (worldOrders[cyc]) return worldOrders[cyc];
+  const n = WORLDS.length, arr = Array.from({ length: n }, (_, i) => i);
+  let seed = (cyc + 1) * 9973 + 12345;
+  for (let i = n - 1; i > 0; i--) {   // ערבוב קבוע לכל סבב (לא חוזר על עצמו)
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const j = seed % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (cyc > 0 && arr[0] === worldOrder(cyc - 1)[n - 1]) [arr[0], arr[1]] = [arr[1], arr[0]];   // בלי אותו עולם פעמיים ברצף
+  worldOrders[cyc] = arr;
+  return arr;
+}
+function worldIndex(stage) { return worldOrder(Math.floor((stage - 1) / WORLDS.length))[(stage - 1) % WORLDS.length]; }
 // כמה סבבי עולמות עברו (הקושי עולה עם הסבבים)
 function worldCycle(stage) { return Math.floor((stage - 1) / WORLDS.length); }
 
@@ -488,7 +506,7 @@ function updateUI() {
 function update() {
   if (!isPlaying) return;
   playFrames++;
-  const sm = worldIndex(level) === 2 ? 0.8 : 1;   // שלג: הולכים לאט יותר
+  const sm = WORLDS[worldIndex(level)].id === 'snow' ? 0.8 : 1;   // שלג: הולכים לאט יותר
   let dx = 0, dy = 0;
   if (keys['arrowup'] || keys['w']) dy -= 1;
   if (keys['arrowdown'] || keys['s']) dy += 1;
@@ -508,7 +526,7 @@ function update() {
       player.dir = angle;
     }
   }
-  if (worldIndex(level) === 1) player.x += 0.3;   // מדבר: רוח קלה דוחפת את סטיב
+  if (WORLDS[worldIndex(level)].id === 'desert') player.x += 0.3;   // מדבר: רוח קלה דוחפת את סטיב
   player.moved = moved;
   player.step = moved ? Math.round(Math.sin(performance.now() / 70) * 2) : 0;
   player.x = Math.max(player.radius, Math.min(LW - player.radius, player.x));
@@ -948,6 +966,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.22</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.23</div>
 </body>
 </html>
