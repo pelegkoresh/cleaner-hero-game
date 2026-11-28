@@ -1,4 +1,4 @@
-<!-- v10.17 - 28.11.2026 -->
+<!-- v10.18 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -698,15 +698,17 @@ function draw() {
   // מסביב למפה: צבע הרקע של העולם (כדי שלא יהיה לבן)
   ctx.fillStyle = isGreyStage(level) ? '#5c6068' : W.bg;
   ctx.fillRect(-400, -400, LW + 800, LH + 800);
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  // האריחים ממשיכים גם מעבר לקצה המפה (כדי שלא יהיה שטח כהה), אבל רק אריחי המפה עצמה נוקים
+  for (let r = -6; r < ROWS + 6; r++) for (let c = -6; c < COLS + 6; c++) {
     const even = (r + c) % 2 === 0;
+    const inside = r >= 0 && r < ROWS && c >= 0 && c < COLS;
+    const clean = inside && grid[r][c];
     const greyNow = isGreyStage(level);
-    ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : greyNow ? (even ? '#7d818a' : '#6c7079') : (even ? W.dirtyA : W.dirtyB);
+    ctx.fillStyle = clean ? (even ? W.cleanA : W.cleanB) : greyNow ? (even ? '#7d818a' : '#6c7079') : (even ? W.dirtyA : W.dirtyB);
     ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-    if (!grid[r][c] && thick[r] && thick[r][c]) {
-      // לכלוך עבה: חום (או אפור בשלב האפור), ובהיר יותר ככל שמשפשפים
+    if (inside && !clean && thick[r] && thick[r][c]) {
       const k = passes[r][c] / THICK_NEED;
-      ctx.fillStyle = isGreyStage(level) ? 'rgba(255,255,255,' + (0.35 * k).toFixed(3) + ')' : 'rgba(120,75,35,' + (0.55 - 0.4 * k).toFixed(3) + ')';
+      ctx.fillStyle = greyNow ? 'rgba(255,255,255,' + (0.35 * k).toFixed(3) + ')' : 'rgba(120,75,35,' + (0.55 - 0.4 * k).toFixed(3) + ')';
       ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
   }
@@ -967,6 +969,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.17</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.18</div>
 </body>
 </html>
