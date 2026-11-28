@@ -353,6 +353,7 @@ let enemies = [], particles = [], targetTouch = null, items = [];
 let dusts = [], ambient = [];   // אבק מהניקוי (מסתיר את הג'וקים), וחלקיקי אווירה
 function makeAmbient() { return Array.from({ length: 40 }, () => ({ x: Math.random() * LW, y: Math.random() * LH, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6 })); }
 function isNightStage(lv) { return lv % 7 === 0 && lv % 4 !== 0; }   // כל 7 שלבים: לילה חשוך
+function isGreyStage(lv) { return lv % 9 === 0 && lv % 4 !== 0 && lv % 7 !== 0; }   // כל 9 שלבים: הכול אפור, מנקים את האפור
 let flash = null, pickup = null;
 let levelStartMs = 0, playFrames = 0, powerCharge = 0;
 const keys = {};
@@ -404,7 +405,7 @@ function initLevel(lvl) {
   grid = []; cleanCount = 0; thick = []; passes = [];
   for (let r = 0; r < ROWS; r++) {
     grid[r] = new Array(COLS).fill(false);
-    thick[r] = Array.from({ length: COLS }, () => Math.random() < 0.35);
+    thick[r] = Array.from({ length: COLS }, () => isGreyStage(lvl) || Math.random() < 0.35);
     passes[r] = new Array(COLS).fill(0);
   }
   player.x = LW / 2; player.y = LH / 2; player.invulnerable = 60; targetTouch = null;
@@ -641,12 +642,13 @@ function draw() {
   const W = WORLDS[worldIndex(level)];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const even = (r + c) % 2 === 0;
-    ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : (even ? W.dirtyA : W.dirtyB);
+    const greyNow = isGreyStage(level);
+    ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : greyNow ? (even ? '#7d818a' : '#6c7079') : (even ? W.dirtyA : W.dirtyB);
     ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     if (!grid[r][c] && thick[r] && thick[r][c]) {
-      // לכלוך עבה: אפור, ויורד בהדרגה ככל שמשפשפים
+      // לכלוך עבה: חום (או אפור בשלב האפור), ובהיר יותר ככל שמשפשפים
       const k = passes[r][c] / THICK_NEED;
-      ctx.fillStyle = 'rgba(110,110,120,' + (0.55 - 0.4 * k).toFixed(3) + ')';
+      ctx.fillStyle = isGreyStage(level) ? 'rgba(255,255,255,' + (0.35 * k).toFixed(3) + ')' : 'rgba(120,75,35,' + (0.55 - 0.4 * k).toFixed(3) + ')';
       ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
   }
