@@ -1,4 +1,4 @@
-<!-- v10.14 - 28.11.2026 (merged from cloud branch v4-broom-shop, 1a65662) -->
+<!-- v10.17 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -57,6 +57,7 @@ button.alt { background: #6c5ce7; }
 <div class="stat">שלב: <span id="level">1</span></div>
 <div class="stat">🪙 <span id="coins">0</span></div>
 <div class="stat"><button id="power-btn" class="alt" style="margin:0;padding:2px 8px;font-size:13px;">⚡</button></div>
+<div class="stat"><button id="spray-btn" class="alt" style="margin:0;padding:2px 8px;font-size:13px;">🧴</button></div>
 <div class="stat"><button id="sound-btn" class="alt" style="margin:0;padding:2px 8px;font-size:13px;">🔊</button></div>
 </div>
 
@@ -114,7 +115,7 @@ const container = document.getElementById('game-container');
 const uiBar = document.getElementById('ui');
 
 // קואורדינטות לוגיות קבועות: 800x500. התצוגה מוגדלת לפי החלון.
-const LW = 800, LH = 500;
+const LW = 1280, LH = 800;   // מפה גדולה יותר
 const TILE_SIZE = 20;
 const COLS = LW / TILE_SIZE;
 const ROWS = LH / TILE_SIZE;
@@ -135,8 +136,8 @@ function resizeGame() {
   const availH = Math.max(150, window.innerHeight - uiBar.offsetHeight - 8);
   const portrait = window.innerHeight > window.innerWidth;
   let cssW, cssH;
-  if (portrait) { cssW = Math.floor(availW); cssH = Math.floor(availH); viewW = LW / 1.8; }
-  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = LW / 1.6; }   // מתקרבים: הכול גדול יותר על המסך
+  if (portrait) { cssW = Math.floor(availW); cssH = Math.floor(availH); viewW = 444; }
+  else { const sc = Math.min(availW / LW, availH / LH); cssW = Math.floor(LW * sc); cssH = Math.floor(LH * sc); viewW = 500; }   // מתקרבים: הכול גדול יותר על המסך
   viewH = viewW * cssH / cssW;
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
@@ -372,9 +373,11 @@ function makeAmbient() { return Array.from({ length: 40 }, () => ({ x: Math.rand
 function isNightStage(lv) { return lv % 7 === 0 && lv % 4 !== 0; }   // כל 7 שלבים: לילה חשוך
 function isGreyStage(lv) { return lv % 9 === 0 && lv % 4 !== 0 && lv % 7 !== 0; }   // כל 9 שלבים: הכול אפור, מנקים את האפור
 let flash = null, pickup = null;
+let multiplyAt = null, sprayCool = 0;   // התרבות (תוך 5 שניות) וזמן טעינה לריסוס
 let levelStartMs = 0, playFrames = 0, powerCharge = 0;
 const keys = {};
 const powerBtn = document.getElementById('power-btn');
+const sprayBtn = document.getElementById('spray-btn');
 const soundBtn = document.getElementById('sound-btn');
 const newBtn = document.getElementById('new-btn');
 
@@ -394,6 +397,7 @@ function beep(freq, dur, type) {
 
 window.addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); usePower(); return; }
+  if (e.key.toLowerCase() === 'e') { spray(); return; }
   keys[e.key.toLowerCase()] = true; targetTouch = null;
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
@@ -430,7 +434,7 @@ function initLevel(lvl) {
   player.cleanRadius = cleanRadius();
   if (upgrades.includes('hearts') && player.hearts < player.maxHearts) player.hearts++;   // לב נוסף בכל שלב
   const w = worldCycle(lvl);
-  enemies = []; items = []; particles = []; dusts = []; ambient = makeAmbient();
+  enemies = []; items = []; particles = []; dusts = []; ambient = makeAmbient(); multiplyAt = null; sprayCool = 0;
   const isBossStage = lvl % 4 === 0;   // כל 4 שלבים: בוס גדול לבד, בלי שאר היצורים
   if (isBossStage) {
     // בשלב בוס מקבלים לפחות 10 לבבות, כי הבוס קשה
@@ -462,7 +466,7 @@ function spawnEnemy(type) {
   let ex, ey;
   do { ex = Math.random() * (LW - 2 * rad - 20) + rad + 10; ey = Math.random() * (LH - 2 * rad - 20) + rad + 10; }
   while (Math.hypot(ex - player.x, ey - player.y) < 150 + rad);
-  enemies.push({ type, x: ex, y: ey, vx: 0, vy: 0, radius: rad, changeDirTimer: 0, hp: type === 'boss' ? 3 + Math.floor(level / 20) : 1 });
+  enemies.push({ type, x: ex, y: ey, vx: 0, vy: 0, radius: rad, changeDirTimer: 0, hp: type === 'boss' ? 3 + Math.floor(level / 20) : 1, frozenUntil: 0 });
 }
 
 function spawnItem(kind) {
@@ -479,6 +483,7 @@ function updateUI() {
   levelEl.textContent = level;
   worldEl.textContent = WORLDS[worldIndex(level)].name;
   coinsEl.textContent = coins;
+  sprayBtn.textContent = sprayCool > 0 ? '🧴 ' + Math.ceil(sprayCool / 60) + ' שנ׳' : '🧴 ריסוס';
   powerBtn.textContent = powerCharge >= powerNeed() ? '⚡ מוכן!' : '⚡ ' + Math.ceil((powerNeed() - powerCharge) / 60) + ' שנ׳';
   soundBtn.textContent = soundOn ? '🔊' : '🔇';
 }
@@ -517,6 +522,7 @@ function update() {
   dusts.forEach(d => d.life--); dusts = dusts.filter(d => d.life > 0);
   ambient.forEach(a => { a.x = (a.x + a.vx + LW) % LW; a.y = (a.y + a.vy + LH) % LH; });
   if (player.powerFrames > 0) player.powerFrames--;
+  if (sprayCool > 0) sprayCool--;
   if (powerCharge < powerNeed()) powerCharge++;
   player.cleanRadius = player.powerFrames > 0 ? cleanRadius() * 2.5 : cleanRadius();
 
@@ -570,11 +576,30 @@ function update() {
     }
   }
 
+  // התרבות: כל 30 שניות הג'וקים והעכברים מתחילים להתרבות תוך 5 שניות, אלא אם מרססים
+  if (playFrames % 1800 === 1500 && multiplyAt === null) {
+    multiplyAt = playFrames + 300;
+    flash = { text: '⚠️ הם מתרבים בעוד 5 שניות! ריסוס 🧴', life: 150 };
+    beep(330, 0.3, 'sawtooth');
+  }
+  if (multiplyAt !== null && playFrames >= multiplyAt) {
+    multiplyAt = null;
+    const add = [];
+    enemies.forEach(en => {
+      if ((en.type === 'rat' || en.type === 'roach' || en.type === 'fast') && (en.frozenUntil || 0) <= playFrames && enemies.length + add.length < 80) {
+        add.push({ type: en.type, x: en.x + 22, y: en.y + 22, vx: 0, vy: 0, radius: en.radius, changeDirTimer: 0, hp: 1, frozenUntil: 0 });
+      }
+    });
+    enemies.push(...add);
+    if (add.length) flash = { text: 'הם התרבו! 🐀🪳', life: 120 };
+  }
+
   // ניצחון: כל המפה נוקתה, וגם הבוס (אם יש) נוקה
   if (cleanCount >= TOTAL_TILES && !enemies.some(e => e.type === 'boss')) { winLevel(); return; }
 
   const w = worldCycle(level);
   enemies.forEach(en => {
+    if (en.frozenUntil > playFrames) return;   // מורם בריסוס: לא זז ולא פוגע
     en.changeDirTimer--;
     const hidden = dusts.some(d => Math.hypot(en.x - d.x, en.y - d.y) < d.r);
     if (en.changeDirTimer <= 0) {
@@ -617,6 +642,17 @@ function update() {
     particles[i].y -= 1.5; particles[i].life--;
     if (particles[i].life <= 0) particles.splice(i, 1);
   }
+}
+
+// ריסוס: מרים את העכברים והג'וקים ל-10 שניות (לא זזים ולא פוגעים), ומבטל את ההתרבות
+function spray() {
+  if (!isPlaying || sprayCool > 0) return;
+  sprayCool = 900;   // טעינה של 15 שניות
+  enemies.forEach(en => { if (en.type === 'rat' || en.type === 'roach' || en.type === 'fast') en.frozenUntil = playFrames + 600; });
+  multiplyAt = null;
+  flash = { text: 'ריסוס! 🧴 הם מורמים 10 שניות', life: 150 };
+  beep(1318, 0.15, 'square');
+  updateUI();
 }
 
 function openBox() {
@@ -686,7 +722,8 @@ function draw() {
     ctx.font = (30 * pulse) + 'px Arial';
     ctx.fillText(it.kind === 'heart' ? '❤️' : it.kind === 'box' ? '🎁' : '🪙', it.x, it.y);
   });
-  enemies.forEach(en => {
+  enemies.forEach(en0 => {
+    const en = en0.frozenUntil > playFrames ? Object.assign({}, en0, { y: en0.y - 26 }) : en0;   // מורם באוויר
     const isRat = en.type === 'rat', isFast = en.type === 'fast', isBoss = en.type === 'boss', isGold = en.type === 'gold';
     ctx.beginPath(); ctx.arc(en.x, en.y, en.radius + (isBoss ? 14 : 8), 0, Math.PI * 2);
     ctx.fillStyle = isRat ? 'rgba(255,255,255,0.35)' : isFast ? 'rgba(255,160,40,0.45)' : isGold ? 'rgba(255,215,0,0.55)' : 'rgba(255,40,40,0.45)'; ctx.fill();
@@ -900,7 +937,7 @@ function restoreRun(lv) {
   player.x = r.px; player.y = r.py; player.invulnerable = 60; player.powerFrames = 0;
   powerCharge = r.powerCharge; playFrames = r.playFrames;
   levelStartMs = performance.now() - r.elapsed;
-  enemies = r.enemies; items = r.items; pickup = r.pickup; particles = []; dusts = []; ambient = makeAmbient(); targetTouch = null;
+  enemies = r.enemies; items = r.items; pickup = r.pickup; particles = []; dusts = []; ambient = makeAmbient(); targetTouch = null; multiplyAt = null; sprayCool = 0;
   player.cleanRadius = cleanRadius();
   canvas.style.backgroundColor = WORLDS[worldIndex(level)].bg;
   updateUI();
@@ -921,6 +958,7 @@ function startGame(lv) {
 startBtn.addEventListener('click', () => startGame(savedLevel()));
 newBtn.addEventListener('click', () => { saveVal('cleanerLevel', 1); clearRun(); startGame(1); });
 powerBtn.addEventListener('click', usePower);
+sprayBtn.addEventListener('click', spray);
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; saveVal('cleanerSound', soundOn); updateUI(); });
 
 setInterval(saveRun, 3000);
@@ -929,6 +967,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.14</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.17</div>
 </body>
 </html>
