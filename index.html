@@ -161,6 +161,16 @@ const BIG_HEARTS = 100;
 let coins = Math.max(0, Number(loadVal('cleanerCoins', 0)) || 0);
 let broom = Math.min(BROOM_MAX, Math.max(0, Number(loadVal('cleanerBroom', 0)) || 0));
 let hasBroom = loadVal('cleanerHasBroom', false) === true;
+let upgrades = loadVal('cleanerUpgrades', []);
+if (!Array.isArray(upgrades)) upgrades = [];
+// הכנות למטאטא: נקנות בחנות בלשונית "הכנות", ופועלות מול הבוס ג'וק הזהב ועוד
+const UPGRADES = [
+  { id: 'boss',   icon: '👹', name: 'ידית חזקה לבוס', desc: 'הבוס נפגע פי 2 מהר' },
+  { id: 'gold',   icon: '🪲', name: 'מגנט זהב', desc: 'תופסים ג׳וק זהב מרחוק' },
+  { id: 'reach',  icon: '🧹', name: 'מטאטא ארוך', desc: 'רדיוס ניקוי +20' },
+  { id: 'power',  icon: '⚡', name: 'כוח ארוך', desc: 'הכוח המיוחד נמשך פי 2' },
+  { id: 'magnet', icon: '🪙', name: 'מגנט מטבעות', desc: 'מטבעות ולבבות נמשכים אליך' }
+];
 // ---------- כובעים, חולצות, מכנסיים (15 בכל קטגוריה) ----------
 const CATS = {
   hats: [
@@ -252,10 +262,10 @@ CAT_KEYS.forEach(k => {
 });
 
 function saveAll() {
-  saveVal('cleanerCoins', coins); saveVal('cleanerBroom', broom); saveVal('cleanerHasBroom', hasBroom);
+  saveVal('cleanerCoins', coins); saveVal('cleanerBroom', broom); saveVal('cleanerHasBroom', hasBroom); saveVal('cleanerUpgrades', upgrades);
   saveVal('cleanerOwned', owned); saveVal('cleanerEquip', equip);
 }
-function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom : HAND_RADIUS; }
+function cleanRadius() { return hasBroom ? BROOM_BASE + BROOM_STEP * broom + (upgrades.includes('reach') ? 20 : 0) : HAND_RADIUS; }
 
 // הדמות מורכבת מהכובע, החולצה והמכנס שבחרת
 function composeSkin(eq) {
@@ -360,7 +370,7 @@ window.addEventListener('mouseup', () => { mouseDown = false; targetTouch = null
 // ---------- כוח מיוחד ----------
 function usePower() {
   if (!isPlaying || powerCharge < POWER_FRAMES) return;
-  powerCharge = 0; player.powerFrames = POWER_LAST;
+  powerCharge = 0; player.powerFrames = POWER_LAST * (upgrades.includes('power') ? 2 : 1);
   beep(660, 0.2, 'sawtooth'); updateUI();
 }
 
@@ -471,6 +481,10 @@ function update() {
   if (playFrames % 900 === 450) spawnItem('coin');
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]; it.t++;
+    if (upgrades.includes('magnet') && Math.hypot(player.x - it.x, player.y - it.y) < 160) {
+      const ma = Math.atan2(player.y - it.y, player.x - it.x);
+      it.x += Math.cos(ma) * 3; it.y += Math.sin(ma) * 3;
+    }
     if (Math.hypot(player.x - it.x, player.y - it.y) < player.radius + 20) {
       if (it.kind === 'heart') { player.hearts = Math.min(player.maxHearts, player.hearts + 1); flash = { text: 'נוסף לב ❤️', life: 90 }; }
       else { coins += 50; saveAll(); flash = { text: '+50 🪙', life: 90 }; }
@@ -512,14 +526,14 @@ function update() {
     en.y = Math.max(en.radius, Math.min(LH - en.radius, en.y));
     // הבוס נפגע כשהוא נמצא בתוך מעגל הניקוי (כ-3 שניות)
     if (en.type === 'boss' && Math.hypot(player.x - en.x, player.y - en.y) < player.cleanRadius + en.radius * 0.5) {
-      en.hp -= 1 / 180;
+      en.hp -= (upgrades.includes('boss') ? 2 : 1) / 180;
       if (en.hp <= 0) {
         en.dead = true; coins += 200; saveAll();
         flash = { text: 'הבוס נוקה! +200 🪙', life: 150 }; beep(523, 0.3, 'triangle'); updateUI();
       }
     }
     if (en.type === 'gold') {
-      if (Math.hypot(player.x - en.x, player.y - en.y) < player.radius + en.radius) {
+      if (Math.hypot(player.x - en.x, player.y - en.y) < player.radius + en.radius + (upgrades.includes('gold') ? 40 : 0)) {
         en.dead = true; coins += 100; saveAll();
         flash = { text: 'ג׳וק זהב! +100 🪙', life: 120 }; beep(1174, 0.15, 'square'); updateUI();
       }
@@ -667,7 +681,31 @@ function buildSkinList() {
     t.addEventListener('click', () => { shopCat = k; buildSkinList(); });
     tabs.appendChild(t);
   });
+  const prepBtn = document.createElement('button');
+  prepBtn.textContent = 'הכנות';
+  prepBtn.className = shopCat === 'prep' ? '' : 'alt';
+  prepBtn.style.padding = '8px 14px'; prepBtn.style.fontSize = '14px'; prepBtn.style.margin = '4px';
+  prepBtn.addEventListener('click', () => { shopCat = 'prep'; buildSkinList(); });
+  tabs.appendChild(prepBtn);
   skinList.innerHTML = '';
+  if (shopCat === 'prep') {
+    UPGRADES.forEach(u => {
+      const have = upgrades.includes(u.id);
+      const d = document.createElement('div');
+      d.className = 'skin-opt' + (have ? ' sel' : '');
+      d.style.width = '130px'; d.style.padding = '8px';
+      d.innerHTML = '<div style="font-size:26px">' + u.icon + '</div><div>' + u.name + '</div><div style="font-size:11px">' + u.desc + '</div><div>' + (have ? 'נקנה ✔' : PRICE + ' 🪙') + '</div>';
+      d.addEventListener('click', () => {
+        if (have) { showMsg('כבר קנית את זה'); return; }
+        if (coins < PRICE) { showMsg('אין מספיק כסף'); return; }
+        coins -= PRICE; upgrades.push(u.id); saveAll();
+        showMsg('קנית: ' + u.name + '!');
+        buildSkinList(); refreshShopTop();
+      });
+      skinList.appendChild(d);
+    });
+    return;
+  }
   CATS[shopCat].forEach((item, i) => {
     const isOwned = owned[shopCat].includes(i);
     const isEq = equip[shopCat] === i;
