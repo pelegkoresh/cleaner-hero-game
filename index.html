@@ -168,6 +168,10 @@ let hasBroom = loadVal('cleanerHasBroom', false) === true;
 let upgrades = loadVal('cleanerUpgrades', []);
 if (!Array.isArray(upgrades)) upgrades = [];
 // הכנות למטאטא: נקנות בחנות בלשונית "הכנות", ופועלות מול הבוס ג'וק הזהב ועוד
+// מחיר לפי רמת הפריט: ככל שהפריט טוב יותר (מאוחר יותר ברשימה) הוא יקר יותר
+function itemPrice(cat, i) { return i === 0 ? 0 : 300 + 50 * i; }
+function broomCost() { return 500 + 50 * broom; }
+const UPGRADE_PRICE = { boss: 1500, gold: 700, reach: 600, power: 1000, magnet: 800 };
 const UPGRADES = [
   { id: 'boss',   icon: '👹', name: 'ידית חזקה לבוס', desc: 'הבוס נפגע פי 2 מהר' },
   { id: 'gold',   icon: '🪲', name: 'מגנט זהב', desc: 'תופסים ג׳וק זהב מרחוק' },
@@ -668,8 +672,8 @@ function refreshShopTop() {
   if (!hasBroom) { broomBtn.textContent = 'קודם קח מטאטא במשחק'; broomBtn.disabled = true; }
   else if (broom >= BROOM_MAX) { broomBtn.textContent = 'המטאטא בשיא!'; broomBtn.disabled = true; }
   else {
-    broomBtn.textContent = 'שדרג מטאטא (' + PRICE + ' 🪙) • רמה ' + broom + '/' + BROOM_MAX;
-    broomBtn.disabled = coins < PRICE;
+    broomBtn.textContent = 'שדרג מטאטא (' + broomCost() + ' 🪙) • רמה ' + broom + '/' + BROOM_MAX;
+    broomBtn.disabled = coins < broomCost();
   }
 }
 function showMsg(t) { shopMsgEl.textContent = t; }
@@ -699,11 +703,11 @@ function buildSkinList() {
       const d = document.createElement('div');
       d.className = 'skin-opt' + (have ? ' sel' : '');
       d.style.padding = '5px'; d.style.fontSize = '11px'; d.style.lineHeight = '1.25';
-      d.innerHTML = '<div style="font-size:26px">' + u.icon + '</div><div>' + u.name + '</div><div style="font-size:11px">' + u.desc + '</div><div>' + (have ? 'נקנה ✔' : PRICE + ' 🪙') + '</div>';
+      d.innerHTML = '<div style="font-size:26px">' + u.icon + '</div><div>' + u.name + '</div><div style="font-size:11px">' + u.desc + '</div><div>' + (have ? 'נקנה ✔' : UPGRADE_PRICE[u.id] + ' 🪙') + '</div>';
       d.addEventListener('click', () => {
         if (have) { showMsg('כבר קנית את זה'); return; }
-        if (coins < PRICE) { showMsg('אין מספיק כסף'); return; }
-        coins -= PRICE; upgrades.push(u.id); saveAll();
+        if (coins < UPGRADE_PRICE[u.id]) { showMsg('אין מספיק כסף'); return; }
+        coins -= UPGRADE_PRICE[u.id]; upgrades.push(u.id); saveAll();
         showMsg('קנית: ' + u.name + '!');
         buildSkinList(); refreshShopTop();
       });
@@ -721,13 +725,13 @@ function buildSkinList() {
     drawSteve(cv.getContext('2d'), 20, 44, 2, composeSkin(Object.assign({}, equip, { [shopCat]: i })), 0);
     const lb = document.createElement('div'); lb.textContent = item.name;
     const st = document.createElement('div');
-    st.textContent = isEq ? 'לבוש' : (isOwned ? 'בחר' : PRICE + ' 🪙');
+    st.textContent = isEq ? 'לבוש' : (isOwned ? 'בחר' : itemPrice(shopCat, i) + ' 🪙');
     d.appendChild(cv); d.appendChild(lb); d.appendChild(st);
     d.addEventListener('click', () => {
       if (isOwned) {
         equip[shopCat] = i; saveAll(); showMsg('');
-      } else if (coins >= PRICE) {
-        coins -= PRICE; owned[shopCat].push(i); equip[shopCat] = i; saveAll();
+      } else if (coins >= itemPrice(shopCat, i)) {
+        coins -= itemPrice(shopCat, i); owned[shopCat].push(i); equip[shopCat] = i; saveAll();
         showMsg('קנית את ' + item.name + '!');
       } else {
         showMsg('אין מספיק כסף. נצטרך לנצח עוד שלב!');
@@ -741,8 +745,8 @@ function buildSkinList() {
 
 broomBtn.addEventListener('click', () => {
   if (!hasBroom || broom >= BROOM_MAX) return;
-  if (coins < PRICE) { showMsg('אין מספיק כסף למטאטא'); return; }
-  coins -= PRICE; broom++; saveAll();
+  if (coins < broomCost()) { showMsg('אין מספיק כסף למטאטא'); return; }
+  coins -= broomCost(); broom++; saveAll();
   showMsg('המטאטא שודרג!');
   refreshShopTop();
 });
