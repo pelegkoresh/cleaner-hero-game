@@ -1,0 +1,468 @@
+<!-- v4 - 27.11.2026 -->
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>מנקה העל - ניקוי העולם!</title>
+<style>
+html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
+body {
+background-color: #1a1a2e; color: #fff;
+font-family: system-ui, -apple-system, sans-serif;
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+box-sizing: border-box; user-select: none; touch-action: none;
+}
+#ui {
+display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center;
+background: #16213e; padding: 6px 12px; border-radius: 10px 10px 0 0; box-sizing: border-box;
+border: 2px solid #0f3460; border-bottom: none; gap: 8px; white-space: nowrap;
+}
+.stat { font-size: 15px; font-weight: bold; }
+#hearts { letter-spacing: 0; font-size: 14px; }
+#world { color: #ffd166; }
+#coins { color: #ffd166; }
+#game-container { position: relative; }
+canvas { display: block; background-color: #2c221e; border: 2px solid #0f3460; border-radius: 0 0 10px 10px; box-sizing: border-box; }
+#overlay {
+position: absolute; inset: 0; background: rgba(15, 23, 42, 0.92);
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+text-align: center; border-radius: 0 0 10px 10px; padding: 12px; box-sizing: border-box; overflow: hidden;
+}
+button { background: #00b894; color: white; border: none; padding: 12px 26px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+button:disabled { background: #555; cursor: default; }
+button.alt { background: #6c5ce7; }
+#skin-panel { display: none; flex-direction: column; align-items: center; max-height: 100%; overflow-y: auto; }
+#skin-list { display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: 6px; margin: 6px 0; }
+.skin-opt { background: #1f2a4a; border: 3px solid #0f3460; border-radius: 8px; padding: 3px; cursor: pointer; font-size: 11px; display: flex; flex-direction: column; align-items: center; }
+.skin-opt.sel { border-color: #ffd166; }
+.skin-opt canvas { border: none; background: transparent; border-radius: 0; }
+.controls-hint { position: absolute; bottom: 2px; left: 0; right: 0; color: #a0aec0; font-size: 12px; text-align: center; pointer-events: none; }
+#shop-msg { color: #ffd166; font-size: 14px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<div id="ui">
+<div class="stat"><span id="hearts"></span></div>
+<div class="stat" id="world-stat">עולם: <span id="world"></span></div>
+<div class="stat">ניקיון: <span id="progress">0%</span></div>
+<div class="stat">שלב: <span id="level">1</span></div>
+<div class="stat">🪙 <span id="coins">0</span></div>
+</div>
+
+<div id="game-container">
+<canvas id="gameCanvas"></canvas>
+<div id="overlay">
+<div id="main-panel" style="display:flex;flex-direction:column;align-items:center;">
+<h2 id="overlay-title" style="margin:0 0 8px 0;">מנקה העל</h2>
+<p id="overlay-desc" style="font-size: 15px; max-width: 450px; line-height: 1.4; margin: 0;">
+הזז את הדמות עם <b>האצבע על המסך</b> (או חצים במחשב) כדי לנקות את כל המפה!<br>
+היזהר מעכברים ומג'וקים! אחרי כל ניצחון מקבלים 500 🪙.
+</p>
+<canvas id="preview" width="64" height="96" style="margin-top:8px;border:none;background:transparent;width:48px;height:72px;"></canvas>
+<div>
+<button id="start-btn">התחל לנקות!</button>
+<button id="skin-btn" class="alt">חנות ולבוש</button>
+</div>
+</div>
+<div id="skin-panel">
+<h2 style="margin:0;">חנות</h2>
+<div>🪙 <span id="shop-coins">0</span></div>
+<button id="broom-btn" class="alt">שדרג מטאטא</button>
+<div id="shop-msg"></div>
+<div id="skin-list"></div>
+<button id="skin-back">חזרה</button>
+</div>
+</div>
+<div class="controls-hint">גרור את האצבע על המסך (או השתמש בחצים) • נקה 100% מהמפה</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const heartsEl = document.getElementById('hearts');
+const progressEl = document.getElementById('progress');
+const levelEl = document.getElementById('level');
+const worldEl = document.getElementById('world');
+const coinsEl = document.getElementById('coins');
+const shopCoinsEl = document.getElementById('shop-coins');
+const shopMsgEl = document.getElementById('shop-msg');
+const broomBtn = document.getElementById('broom-btn');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayDesc = document.getElementById('overlay-desc');
+const startBtn = document.getElementById('start-btn');
+const skinBtn = document.getElementById('skin-btn');
+const skinBack = document.getElementById('skin-back');
+const mainPanel = document.getElementById('main-panel');
+const skinPanel = document.getElementById('skin-panel');
+const skinList = document.getElementById('skin-list');
+const previewCv = document.getElementById('preview');
+const container = document.getElementById('game-container');
+const uiBar = document.getElementById('ui');
+
+// קואורדינטות לוגיות קבועות: 800x500. התצוגה מוגדלת לפי החלון.
+const LW = 800, LH = 500;
+const TILE_SIZE = 20;
+const COLS = LW / TILE_SIZE;
+const ROWS = LH / TILE_SIZE;
+const TOTAL_TILES = COLS * ROWS;
+let pxScale = 1;
+
+function resizeGame() {
+  const availW = Math.max(200, window.innerWidth - 8);
+  const availH = Math.max(150, window.innerHeight - uiBar.offsetHeight - 8);
+  const sc = Math.min(availW / LW, availH / LH);
+  const cssW = Math.floor(LW * sc), cssH = Math.floor(LH * sc);
+  canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
+  container.style.width = cssW + 'px'; container.style.height = cssH + 'px';
+  uiBar.style.width = cssW + 'px';
+  uiBar.style.fontSize = Math.max(11, Math.min(16, cssW / 55)) + 'px';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  pxScale = (cssW / LW) * dpr;
+  canvas.width = Math.round(LW * pxScale); canvas.height = Math.round(LH * pxScale);
+  overlay.style.fontSize = Math.max(11, Math.min(18, cssW / 45)) + 'px';
+  if (typeof draw === 'function' && typeof grid !== 'undefined') draw();
+}
+window.addEventListener('resize', resizeGame);
+window.addEventListener('orientationchange', resizeGame);
+
+// ---------- שמירה (בדפדפן של השחקן) ----------
+function loadVal(k, def) {
+  try { const v = JSON.parse(localStorage.getItem(k)); return (v === null || v === undefined) ? def : v; } catch (e) { return def; }
+}
+function saveVal(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+// ---------- עולמות ----------
+const WORLDS = [
+  { name: 'עולם הדשא',  dirtyA: '#4a3b32', dirtyB: '#3e3129', cleanA: '#2ecc71', cleanB: '#27ae60', bg: '#2c221e' },
+  { name: 'עולם המדבר', dirtyA: '#8a6a3a', dirtyB: '#7a5c32', cleanA: '#f4d98a', cleanB: '#e8c96c', bg: '#5a4425' },
+  { name: 'עולם השלג',  dirtyA: '#4b5666', dirtyB: '#414b5a', cleanA: '#f2f8ff', cleanB: '#d6e8f7', bg: '#2b323d' },
+  { name: 'עולם הנתר',  dirtyA: '#3a1010', dirtyB: '#2e0b0b', cleanA: '#ff7a1a', cleanB: '#e04e0b', bg: '#1d0707' }
+];
+function worldIndex(stage) { return Math.min(WORLDS.length - 1, Math.floor((stage - 1) / 3)); }
+
+// ---------- כסף, מטאטא, לבושים ----------
+const WIN_REWARD = 500;   // כסף אחרי כל ניצחון
+const PRICE = 500;        // מחיר לבוש
+const BROOM_MAX = 4;      // שדרוגי מטאטא מקסימום
+const BROOM_BASE = 75;    // רדיוס ניקוי בסיסי
+const BROOM_STEP = 12;    // תוספת רדיוס לכל שדרוג
+
+let coins = Math.max(0, Number(loadVal('cleanerCoins', 0)) || 0);
+let broom = Math.min(BROOM_MAX, Math.max(0, Number(loadVal('cleanerBroom', 0)) || 0));
+let owned = Array.isArray(loadVal('cleanerOwned', null)) ? loadVal('cleanerOwned', [0]) : [0];
+if (!owned.includes(0)) owned.push(0);
+let skinIdx = Number(loadVal('cleanerSkin', 0));
+if (!owned.includes(skinIdx)) skinIdx = 0;
+
+function saveAll() {
+  saveVal('cleanerCoins', coins); saveVal('cleanerBroom', broom);
+  saveVal('cleanerOwned', owned); saveVal('cleanerSkin', skinIdx);
+}
+function cleanRadius() { return BROOM_BASE + BROOM_STEP * broom; }
+
+// 15 לבושים. jacket = ג'קט (צבע), hat = כובע (צבע). לסטיב המקורי אין מחיר.
+const SKINS = [
+  { name: 'סטיב',        shirt: '#2fb8d6', arm: '#e0b48a', pants: '#2b3a8c', hair: '#4a2f1b', skin: '#e0b48a' },
+  { name: 'חולצה אדומה', shirt: '#d63a3a', arm: '#d63a3a', pants: '#2a2a2a', hair: '#1c1c1c', skin: '#e0b48a' },
+  { name: 'חולצה ירוקה', shirt: '#3fae3f', arm: '#3fae3f', pants: '#5a3a1a', hair: '#c9a227', skin: '#f0c9a0' },
+  { name: 'חולצה סגולה', shirt: '#8e44ad', arm: '#8e44ad', pants: '#34495e', hair: '#e8e8e8', skin: '#c68e60' },
+  { name: 'חולצה כתומה', shirt: '#f08a24', arm: '#f08a24', pants: '#1f4e79', hair: '#7a2e12', skin: '#f0c9a0' },
+  { name: 'חולצה שחורה', shirt: '#303030', arm: '#303030', pants: '#7a1f1f', hair: '#8b5a2b', skin: '#8d5a3a' },
+  { name: "ג'קט כחול",   shirt: '#ffffff', arm: '#ffffff', pants: '#222222', hair: '#3b2a1a', skin: '#e0b48a', jacket: '#1e56a0' },
+  { name: "ג'קט חום",    shirt: '#f5e6c8', arm: '#f5e6c8', pants: '#3e2723', hair: '#222222', skin: '#e0b48a', jacket: '#8b5a2b', hat: '#2e7d32' },
+  { name: 'ג׳ינס כחול',  shirt: '#ffffff', arm: '#ffffff', pants: '#3d6fb6', hair: '#6b4423', skin: '#f0c9a0' },
+  { name: 'כובע אדום',   shirt: '#ffd93d', arm: '#ffd93d', pants: '#333333', hair: '#1c1c1c', skin: '#e0b48a', hat: '#d63a3a' },
+  { name: "ג'קט ורוד",   shirt: '#ffffff', arm: '#ffffff', pants: '#444444', hair: '#f0c419', skin: '#f0c9a0', jacket: '#ff6fa8' },
+  { name: "ג'קט ירוק",   shirt: '#c8b99a', arm: '#c8b99a', pants: '#7b6a45', hair: '#2b1d0e', skin: '#c68e60', jacket: '#556b2f' },
+  { name: "ג'קט אדום",   shirt: '#222222', arm: '#222222', pants: '#111111', hair: '#f5f5f5', skin: '#e0b48a', jacket: '#c0392b' },
+  { name: 'זהב',         shirt: '#f1c40f', arm: '#f1c40f', pants: '#2c3e50', hair: '#5d4037', skin: '#f0c9a0', jacket: '#b7950b', hat: '#7d5a00' },
+  { name: 'חלל',         shirt: '#6c3483', arm: '#6c3483', pants: '#0b0b2b', hair: '#00e5ff', skin: '#c68e60', jacket: '#1a1a40', hat: '#00e5ff' }
+];
+
+// ציור דמות בלוקית בסגנון פיקסל. cx,cy = מרכז; u = גודל יחידה.
+function drawSteve(c, cx, cy, u, sk, step) {
+  const x0 = cx - 8 * u, y0 = cy - 16 * u;
+  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x0 + x * u, y0 + y * u, w * u, h * u); };
+  const sw = step || 0;
+  // רגליים
+  R(4, 20 + sw, 4, 12 - sw, sk.pants); R(8, 20 - sw, 4, 12 + sw, sk.pants);
+  R(4, 30, 4, 2, '#555'); R(8, 30, 4, 2, '#555');
+  // ידיים
+  R(0, 12 - sw, 4, 12, sk.arm); R(12, 12 + sw, 4, 12, sk.arm);
+  R(0, 22 - sw, 4, 2, sk.skin); R(12, 22 + sw, 4, 2, sk.skin);
+  // גוף
+  R(4, 12, 8, 12, sk.shirt);
+  if (sk.jacket) {
+    R(4, 12, 8, 7, sk.jacket);
+    R(0, 12 - sw, 4, 11, sk.jacket); R(12, 12 + sw, 4, 11, sk.jacket);
+    R(7, 12, 2, 7, 'rgba(0,0,0,0.25)');
+  }
+  R(4, 22, 8, 2, 'rgba(0,0,0,0.18)');
+  // ראש
+  R(4, 0, 8, 8, sk.skin);
+  R(4, 0, 8, 2, sk.hair); R(4, 2, 1, 2, sk.hair); R(11, 2, 1, 2, sk.hair);
+  if (sk.hat) { R(3, -1, 10, 2, sk.hat); R(4, -3, 8, 2, sk.hat); }
+  // פנים
+  R(5, 4, 2, 1, '#fff'); R(9, 4, 2, 1, '#fff');
+  R(6, 4, 1, 1, '#3a2bd0'); R(9, 4, 1, 1, '#3a2bd0');
+  R(7, 5, 2, 1, 'rgba(0,0,0,0.22)');
+  R(6, 6, 4, 1, '#8a4a3a');
+}
+
+// ---------- משחק ----------
+let grid = [], cleanCount = 0, level = 1, isPlaying = false, animationId;
+const player = { x: 400, y: 250, radius: 20, speed: 7.5, cleanRadius: BROOM_BASE, hearts: 10, invulnerable: 0, step: 0, dir: 0 };
+let enemies = [], particles = [], targetTouch = null;
+let flash = null;
+const keys = {};
+
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; targetTouch = null; });
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function getCanvasPos(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (clientX - rect.left) * (LW / rect.width), y: (clientY - rect.top) * (LH / rect.height) };
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); targetTouch = getCanvasPos(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+canvas.addEventListener('touchend', () => { targetTouch = null; });
+// עכבר (מחשב): גרירה
+let mouseDown = false;
+canvas.addEventListener('mousedown', e => { mouseDown = true; targetTouch = getCanvasPos(e.clientX, e.clientY); });
+window.addEventListener('mousemove', e => { if (mouseDown) targetTouch = getCanvasPos(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { mouseDown = false; targetTouch = null; });
+
+function initLevel(lvl) {
+  grid = []; cleanCount = 0;
+  for (let r = 0; r < ROWS; r++) grid[r] = new Array(COLS).fill(false);
+  player.x = LW / 2; player.y = LH / 2; player.invulnerable = 60; targetTouch = null;
+  player.cleanRadius = cleanRadius();
+  const w = worldIndex(lvl);
+  enemies = [];
+  for (let i = 0; i < 3 + Math.floor(lvl * 1.5) + w; i++) spawnEnemy('rat');
+  for (let i = 0; i < 3 + lvl * 2 + w * 2; i++) spawnEnemy('roach');
+  canvas.style.backgroundColor = WORLDS[w].bg;
+  updateUI();
+}
+
+function spawnEnemy(type) {
+  let ex, ey;
+  do { ex = Math.random() * (LW - 40) + 20; ey = Math.random() * (LH - 40) + 20; }
+  while (Math.hypot(ex - player.x, ey - player.y) < 150);
+  enemies.push({ type, x: ex, y: ey, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5, radius: type === 'rat' ? 20 : 25, changeDirTimer: 0 });
+}
+
+function updateUI() {
+  heartsEl.textContent = '❤️'.repeat(Math.max(0, player.hearts)) + '🖤'.repeat(Math.max(0, 10 - player.hearts));
+  progressEl.textContent = Math.min(100, Math.floor((cleanCount / TOTAL_TILES) * 100)) + '%';
+  levelEl.textContent = level;
+  worldEl.textContent = WORLDS[worldIndex(level)].name;
+  coinsEl.textContent = coins;
+}
+
+function update() {
+  if (!isPlaying) return;
+  let dx = 0, dy = 0;
+  if (keys['arrowup'] || keys['w']) dy -= 1;
+  if (keys['arrowdown'] || keys['s']) dy += 1;
+  if (keys['arrowleft'] || keys['a']) dx -= 1;
+  if (keys['arrowright'] || keys['d']) dx += 1;
+  let moved = false;
+  if (dx !== 0 || dy !== 0) {
+    if (dx !== 0 && dy !== 0) { dx *= 0.7071; dy *= 0.7071; }
+    player.x += dx * player.speed; player.y += dy * player.speed; moved = true;
+    player.dir = Math.atan2(dy, dx);
+  } else if (targetTouch) {
+    const dist = Math.hypot(targetTouch.x - player.x, targetTouch.y - player.y);
+    if (dist > 5) {
+      const angle = Math.atan2(targetTouch.y - player.y, targetTouch.x - player.x);
+      const moveSpeed = Math.min(player.speed * 1.15, dist);
+      player.x += Math.cos(angle) * moveSpeed; player.y += Math.sin(angle) * moveSpeed; moved = true;
+      player.dir = angle;
+    }
+  }
+  player.step = moved ? Math.round(Math.sin(performance.now() / 70) * 2) : 0;
+  player.x = Math.max(player.radius, Math.min(LW - player.radius, player.x));
+  player.y = Math.max(player.radius, Math.min(LH - player.radius, player.y));
+  if (player.invulnerable > 0) player.invulnerable--;
+  if (flash && flash.life > 0) flash.life--;
+
+  let cleaned = false;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (!grid[r][c]) {
+      const dist = Math.hypot(player.x - (c * TILE_SIZE + 10), player.y - (r * TILE_SIZE + 10));
+      if (dist <= player.cleanRadius) { grid[r][c] = true; cleanCount++; cleaned = true; }
+    }
+  }
+  if (cleaned) {
+    if (particles.length < 40) particles.push({ x: player.x + (Math.random()-0.5)*40, y: player.y + (Math.random()-0.5)*40, life: 20 });
+    updateUI();
+  }
+  if (cleanCount >= TOTAL_TILES) {
+    level++;
+    coins += WIN_REWARD; saveAll();
+    flash = { text: 'ניצחת! +' + WIN_REWARD + ' 🪙', life: 150 };
+    initLevel(level); return;
+  }
+
+  const w = worldIndex(level);
+  enemies.forEach(en => {
+    en.changeDirTimer--;
+    if (en.changeDirTimer <= 0) {
+      const angle = en.type === 'rat' ? Math.atan2(player.y - en.y, player.x - en.x) + (Math.random() - 0.5) : Math.random() * Math.PI * 2;
+      const speed = (en.type === 'rat' ? 2.8 : 4.2) + level * 0.3 + w * 0.4;
+      en.vx = Math.cos(angle) * speed; en.vy = Math.sin(angle) * speed;
+      en.changeDirTimer = en.type === 'rat' ? 45 : 20;
+    }
+    en.x += en.vx; en.y += en.vy;
+    if (en.x < en.radius || en.x > LW - en.radius) en.vx *= -1;
+    if (en.y < en.radius || en.y > LH - en.radius) en.vy *= -1;
+    en.x = Math.max(en.radius, Math.min(LW - en.radius, en.x));
+    en.y = Math.max(en.radius, Math.min(LH - en.radius, en.y));
+    if (Math.hypot(player.x - en.x, player.y - en.y) < player.radius + en.radius - 6 && player.invulnerable <= 0) {
+      player.hearts--; player.invulnerable = 75; updateUI();
+      if (player.hearts <= 0) gameOver();
+    }
+  });
+  for (let i = particles.length - 1; i >= 0; i--) {
+    particles[i].y -= 1.5; particles[i].life--;
+    if (particles[i].life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawBroom() {
+  const L = 34 + 6 * broom;
+  const a = player.dir;
+  const sx = player.x + Math.cos(a) * 14, sy = player.y + Math.sin(a) * 14;
+  const ex = player.x + Math.cos(a) * (14 + L), ey = player.y + Math.sin(a) * (14 + L);
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#8d5524'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.save();
+  ctx.translate(ex, ey); ctx.rotate(a);
+  ctx.fillStyle = '#f4d03f'; ctx.strokeStyle = '#b7950b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.rect(-4, -12, 14, 24); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(4, 6); ctx.moveTo(8, -6); ctx.lineTo(8, 6); ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.setTransform(pxScale, 0, 0, pxScale, 0, 0);
+  ctx.clearRect(0, 0, LW, LH);
+  const W = WORLDS[worldIndex(level)];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const even = (r + c) % 2 === 0;
+    ctx.fillStyle = grid[r] && grid[r][c] ? (even ? W.cleanA : W.cleanB) : (even ? W.dirtyA : W.dirtyB);
+    ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+  }
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.cleanRadius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(129, 236, 236, 0.9)'; ctx.lineWidth = 3; ctx.stroke();
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  particles.forEach(p => { ctx.font = '16px Arial'; ctx.fillText('✨', p.x, p.y); });
+  enemies.forEach(en => {
+    const isRat = en.type === 'rat';
+    ctx.beginPath(); ctx.arc(en.x, en.y, en.radius + 8, 0, Math.PI * 2);
+    ctx.fillStyle = isRat ? 'rgba(255,255,255,0.35)' : 'rgba(255,40,40,0.45)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = isRat ? '#ffffff' : '#ff2a2a'; ctx.stroke();
+    ctx.font = isRat ? '54px Arial' : '66px Arial';
+    if (!isRat) { ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 20; }
+    ctx.fillText(isRat ? '🐀' : '🪳', en.x, en.y);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  });
+  if (player.invulnerable % 10 < 6) {
+    drawSteve(ctx, player.x, player.y, 2, SKINS[skinIdx], player.step);
+    drawBroom();
+  }
+  if (flash && flash.life > 0) {
+    ctx.font = 'bold 30px Arial'; ctx.fillStyle = '#ffd166';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+    ctx.fillText(flash.text, LW / 2, 60);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  }
+}
+
+function gameLoop() { update(); draw(); if (isPlaying) animationId = requestAnimationFrame(gameLoop); }
+
+function gameOver() {
+  isPlaying = false;
+  overlayTitle.textContent = 'נגמרו לך הלבבות!';
+  overlayDesc.innerHTML = `הגעת לשלב <b>${level}</b> (${WORLDS[worldIndex(level)].name}) וניקית <b>${progressEl.textContent}</b>.<br>רוצה לנסות שוב?`;
+  startBtn.textContent = 'שחק שוב';
+  showMain(); overlay.style.display = 'flex';
+}
+
+function showMain() { mainPanel.style.display = 'flex'; skinPanel.style.display = 'none'; drawPreview(); }
+function drawPreview() {
+  const c = previewCv.getContext('2d'); c.clearRect(0, 0, previewCv.width, previewCv.height);
+  drawSteve(c, 32, 48, 2, SKINS[skinIdx], 0);
+}
+
+// ---------- חנות ----------
+function refreshShopTop() {
+  shopCoinsEl.textContent = coins;
+  coinsEl.textContent = coins;
+  if (broom >= BROOM_MAX) { broomBtn.textContent = 'המטאטא בשיא!'; broomBtn.disabled = true; }
+  else {
+    const cost = PRICE * (broom + 1);
+    broomBtn.textContent = 'שדרג מטאטא (' + cost + ' 🪙)';
+    broomBtn.disabled = coins < cost;
+  }
+}
+function showMsg(t) { shopMsgEl.textContent = t; }
+
+function buildSkinList() {
+  skinList.innerHTML = '';
+  SKINS.forEach((sk, i) => {
+    const isOwned = owned.includes(i);
+    const d = document.createElement('div');
+    d.className = 'skin-opt' + (i === skinIdx ? ' sel' : '');
+    const cv = document.createElement('canvas'); cv.width = 40; cv.height = 80; cv.style.width = '40px'; cv.style.height = '80px';
+    drawSteve(cv.getContext('2d'), 20, 44, 2, sk, 0);
+    const lb = document.createElement('div'); lb.textContent = sk.name;
+    const st = document.createElement('div');
+    st.textContent = i === skinIdx ? 'נבחר' : (isOwned ? 'בחר' : PRICE + ' 🪙');
+    d.appendChild(cv); d.appendChild(lb); d.appendChild(st);
+    d.addEventListener('click', () => {
+      if (isOwned) {
+        skinIdx = i; saveAll(); showMsg('');
+      } else if (coins >= PRICE) {
+        coins -= PRICE; owned.push(i); skinIdx = i; saveAll();
+        showMsg('קנית את ' + sk.name + '!');
+      } else {
+        showMsg('אין מספיק כסף. נצטרך לנצח עוד שלב!');
+        return;
+      }
+      buildSkinList(); refreshShopTop();
+    });
+    skinList.appendChild(d);
+  });
+}
+
+broomBtn.addEventListener('click', () => {
+  if (broom >= BROOM_MAX) return;
+  const cost = PRICE * (broom + 1);
+  if (coins < cost) { showMsg('אין מספיק כסף למטאטא'); return; }
+  coins -= cost; broom++; saveAll();
+  showMsg('המטאטא שודרג!');
+  refreshShopTop();
+});
+
+skinBtn.addEventListener('click', () => {
+  buildSkinList(); refreshShopTop(); showMsg('');
+  mainPanel.style.display = 'none'; skinPanel.style.display = 'flex';
+});
+skinBack.addEventListener('click', showMain);
+
+startBtn.addEventListener('click', () => {
+  level = 1; player.hearts = 10; flash = null; initLevel(level);
+  overlay.style.display = 'none'; isPlaying = true; gameLoop();
+});
+
+initLevel(1); resizeGame(); drawPreview(); updateUI();
+</script>
+</body>
+</html>
