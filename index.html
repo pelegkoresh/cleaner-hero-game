@@ -434,7 +434,7 @@ function initLevel(lvl) {
     while (Math.hypot(px - player.x, py - player.y) < 200);
     pickup = { x: px, y: py, t: 0 };
   }
-  canvas.style.backgroundColor = WORLDS[worldIndex(lvl)].bg;
+  canvas.style.backgroundColor = isGreyStage(lvl) ? '#5c6068' : WORLDS[worldIndex(lvl)].bg;
   levelStartMs = performance.now(); playFrames = 0;
   updateUI();
 }
@@ -655,14 +655,14 @@ function draw() {
   // חלקיקי אווירה לפי העולם: כוכבים בחלל, חול במדבר, שלג בשלג
   const amb = worldIndex(level);
   ctx.fillStyle = amb === 1 ? 'rgba(244,217,138,0.6)' : amb === 4 ? 'rgba(255,255,255,0.8)' : amb === 2 ? 'rgba(255,255,255,0.7)' : 'rgba(200,255,200,0.25)';
-  ambient.forEach(a => { ctx.beginPath(); ctx.arc(a.x, a.y, amb === 4 ? 1.2 : 1.8, 0, Math.PI * 2); ctx.fill(); });
+  if (!isGreyStage(level)) ambient.forEach(a => { ctx.beginPath(); ctx.arc(a.x, a.y, amb === 4 ? 1.2 : 1.8, 0, Math.PI * 2); ctx.fill(); });
 
   ctx.beginPath(); ctx.arc(player.x, player.y, player.cleanRadius, 0, Math.PI * 2);
   ctx.fillStyle = player.powerFrames > 0 ? 'rgba(255, 209, 102, 0.28)' : 'rgba(255, 255, 255, 0.18)'; ctx.fill();
   ctx.strokeStyle = player.powerFrames > 0 ? '#ffd166' : 'rgba(129, 236, 236, 0.9)'; ctx.lineWidth = 3; ctx.stroke();
 
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  particles.forEach(p => { ctx.font = '16px Arial'; ctx.fillText('✨', p.x, p.y); });
+  if (!isGreyStage(level)) particles.forEach(p => { ctx.font = '16px Arial'; ctx.fillText('✨', p.x, p.y); });
   items.forEach(it => {
     const pulse = 1 + Math.sin(it.t / 8) * 0.12;
     ctx.font = (30 * pulse) + 'px Arial';
