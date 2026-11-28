@@ -1,4 +1,4 @@
-<!-- v10.20 - 28.11.2026 -->
+<!-- v10.21 - 28.11.2026 -->
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
@@ -63,6 +63,7 @@ button.alt { background: #6c5ce7; }
 
 <div id="game-container">
 <canvas id="gameCanvas"></canvas>
+<canvas id="mini" width="130" height="81" style="position:absolute;right:6px;top:6px;border:2px solid #0f3460;border-radius:6px;background:rgba(0,0,0,.45);pointer-events:none;width:130px;height:81px;"></canvas>
 <div id="overlay">
 <div id="main-panel" style="display:flex;flex-direction:column;align-items:center;">
 <h2 id="overlay-title" style="margin:0 0 8px 0;">מנקה העל</h2>
@@ -378,6 +379,7 @@ let levelStartMs = 0, playFrames = 0, powerCharge = 0;
 const keys = {};
 const powerBtn = document.getElementById('power-btn');
 const sprayBtn = document.getElementById('spray-btn');
+const miniCv = document.getElementById('mini'), miniCtx = miniCv.getContext('2d');
 const soundBtn = document.getElementById('sound-btn');
 const newBtn = document.getElementById('new-btn');
 
@@ -578,8 +580,8 @@ function update() {
 
   // התרבות: כל 30 שניות הג'וקים והעכברים מתחילים להתרבות תוך 5 שניות, אלא אם מרססים
   if (playFrames % 1800 === 1500 && multiplyAt === null) {
-    multiplyAt = playFrames + 300;
-    flash = { text: '⚠️ הם מתרבים בעוד 5 שניות! ריסוס 🧴', life: 150 };
+    multiplyAt = playFrames + 600;
+    flash = { text: '⚠️ הם מתרבים בעוד 10 שניות! ריסוס 🧴', life: 150 };
     beep(330, 0.3, 'sawtooth');
   }
   if (multiplyAt !== null && playFrames >= multiplyAt) {
@@ -769,6 +771,20 @@ function draw() {
     ctx.fillStyle = 'rgba(255,209,102,0.3)'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffd166'; ctx.stroke();
     ctx.font = '40px Arial'; ctx.fillText('🧹', pickup.x, pickup.y);
+  }
+  // מפה קטנה: רואים איפה העכברים והג'וקים, ואיפה אתה (והחלק שרואים עכשיו)
+  {
+    const sx = miniCv.width / LW, sy = miniCv.height / LH;
+    miniCtx.clearRect(0, 0, miniCv.width, miniCv.height);
+    miniCtx.fillStyle = 'rgba(0,0,0,0.25)'; miniCtx.fillRect(0, 0, miniCv.width, miniCv.height);
+    enemies.forEach(en => {
+      const col = en.type === 'boss' ? '#8b0000' : en.type === 'rat' ? '#ffffff' : en.type === 'fast' ? '#ffa028' : en.type === 'gold' ? '#ffd700' : '#ff3b3b';
+      const r = en.type === 'boss' ? 4 : 2;
+      miniCtx.fillStyle = col; miniCtx.beginPath(); miniCtx.arc(en.x * sx, en.y * sy, r, 0, Math.PI * 2); miniCtx.fill();
+    });
+    miniCtx.fillStyle = '#4fc3f7'; miniCtx.beginPath(); miniCtx.arc(player.x * sx, player.y * sy, 3, 0, Math.PI * 2); miniCtx.fill();
+    miniCtx.strokeStyle = '#ffd166'; miniCtx.lineWidth = 1;
+    miniCtx.strokeRect(camX * sx, camY * sy, viewW * sx, viewH * sy);
   }
   if (flash && flash.life > 0) {
     ctx.font = 'bold 30px Arial'; ctx.fillStyle = '#ffd166';
@@ -972,6 +988,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
-<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.20</div>
+<div id="verTag" style="position:fixed;left:6px;bottom:4px;z-index:99999;font:11px/1 sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:3px;pointer-events:none;direction:ltr">v10.21</div>
 </body>
 </html>
