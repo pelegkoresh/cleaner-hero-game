@@ -501,9 +501,10 @@ function update() {
   if (playFrames % 30 === 0) updateUI();
 
   // פריטים שנופלים על המפה: לב (נותן חיים) ומטבע
-  if (playFrames % 1500 === 900) spawnItem('heart');
-  if (playFrames % 900 === 450) spawnItem('coin');
-  if (playFrames % 2100 === 300) spawnItem('box');
+  // מתנות נדירות: לא יותר מאחת מכל סוג על המסך, ולא כל כמה שניות
+  if (playFrames % 9000 === 900 && !items.some(i => i.kind === 'heart')) spawnItem('heart');
+  if (playFrames % 2700 === 450 && !items.some(i => i.kind === 'coin')) spawnItem('coin');
+  if (playFrames % 5400 === 300 && !items.some(i => i.kind === 'box')) spawnItem('box');
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]; it.t++;
     if (upgrades.includes('magnet') && Math.hypot(player.x - it.x, player.y - it.y) < 160) {
@@ -582,7 +583,7 @@ function openBox() {
   const r = Math.random();
   if (r < 0.5) { coins += 200; saveAll(); flash = { text: '🎁 +200 🪙', life: 120 }; }
   else if (r < 0.75) { player.hearts = player.maxHearts; flash = { text: '🎁 לבבות מלאים ❤️', life: 120 }; }
-  else { powerCharge = POWER_FRAMES; flash = { text: '🎁 הכוח המיוחד מוכן ⚡', life: 120 }; }
+  else { powerCharge = POWER_FRAMES; flash = { text: '🎁 הכוח ⚡ נטען! לחץ עליו או על רווח', life: 180 }; }
   beep(1046, 0.2, 'triangle'); updateUI();
 }
 
