@@ -569,7 +569,7 @@ function winLevel() {
   const stars = secs < 60 ? 3 : secs < 120 ? 2 : 1;   // כוכבים לפי מהירות
   level++;
   coins += WIN_REWARD; saveAll();
-  saveVal('cleanerLevel', level);
+  saveVal('cleanerLevel', level); clearRun();
   if (level === HEARTS_AFTER + 1) { player.maxHearts = BIG_HEARTS; player.hearts = BIG_HEARTS; }
   flash = { text: 'ניצחת! ' + '⭐'.repeat(stars) + ' +' + WIN_REWARD + ' 🪙', life: 180 };
   beep(880, 0.25, 'triangle');
@@ -657,7 +657,7 @@ function gameWon() {
 }
 
 function gameOver() {
-  isPlaying = false;
+  isPlaying = false; clearRun();
   overlayTitle.textContent = 'נגמרו לך הלבבות!';
   overlayDesc.innerHTML = `הגעת לשלב <b>${level}</b> (${WORLDS[worldIndex(level)].name}) וניקית <b>${progressEl.textContent}</b>.<br>רוצה לנסות שוב?`;
   showMain(); overlay.style.display = 'flex';
@@ -768,21 +768,63 @@ function savedLevel() {
 }
 function refreshStartButtons() {
   const sl = savedLevel();
-  startBtn.textContent = sl > 1 ? 'המשך משלב ' + sl : 'התחל לנקות!';
-  newBtn.style.display = sl > 1 ? '' : 'none';
+  const canContinue = sl > 1 || !!loadVal('cleanerRun', null);
+  startBtn.textContent = canContinue ? 'המשך משלב ' + sl : 'התחל לנקות!';
+  newBtn.style.display = canContinue ? '' : 'none';
 }
+// שמירת השלב באמצע: אם יוצאים, מחזירים בדיוק למקום שבו היינו
+function saveRun() {
+  if (!isPlaying || !grid.length) return;
+  const gridStr = grid.map(row => row.map(v => (v ? '1' : '0')).join('')).join('');
+  saveVal('cleanerRun', {
+    level, gridStr, cleanCount, hearts: player.hearts, maxHearts: player.maxHearts,
+    px: player.x, py: player.y, powerCharge, playFrames,
+    elapsed: performance.now() - levelStartMs,
+    enemies: enemies.map(e => ({ type: e.type, x: e.x, y: e.y, vx: e.vx, vy: e.vy, hp: e.hp, radius: e.radius, changeDirTimer: e.changeDirTimer })),
+    items: items.map(it => ({ kind: it.kind, x: it.x, y: it.y, t: it.t })),
+    pickup: pickup ? { x: pickup.x, y: pickup.y, t: pickup.t } : null
+  });
+}
+function clearRun() { saveVal('cleanerRun', null); }
+function restoreRun(lv) {
+  const r = loadVal('cleanerRun', null);
+  if (!r || r.level !== lv || typeof r.gridStr !== 'string' || r.gridStr.length !== ROWS * COLS) return false;
+  grid = [];
+  for (let row = 0; row < ROWS; row++) {
+    grid[row] = [];
+    for (let c = 0; c < COLS; c++) grid[row][c] = r.gridStr[row * COLS + c] === '1';
+  }
+  level = r.level; cleanCount = r.cleanCount;
+  player.hearts = r.hearts; player.maxHearts = r.maxHearts;
+  player.x = r.px; player.y = r.py; player.invulnerable = 60; player.powerFrames = 0;
+  powerCharge = r.powerCharge; playFrames = r.playFrames;
+  levelStartMs = performance.now() - r.elapsed;
+  enemies = r.enemies; items = r.items; pickup = r.pickup; particles = []; targetTouch = null;
+  player.cleanRadius = cleanRadius();
+  canvas.style.backgroundColor = WORLDS[worldIndex(level)].bg;
+  updateUI();
+  return true;
+}
+
 function startGame(lv) {
-  level = lv; saveVal('cleanerLevel', level);
-  player.hearts = 10; player.maxHearts = 10;
-  if (level > HEARTS_AFTER) { player.maxHearts = BIG_HEARTS; player.hearts = BIG_HEARTS; }
-  flash = null; powerCharge = 0; player.powerFrames = 0;
-  initLevel(level);
+  flash = null;
+  if (!restoreRun(lv)) {
+    level = lv; saveVal('cleanerLevel', level);
+    player.hearts = 10; player.maxHearts = 10;
+    if (level > HEARTS_AFTER) { player.maxHearts = BIG_HEARTS; player.hearts = BIG_HEARTS; }
+    powerCharge = 0; player.powerFrames = 0;
+    initLevel(level);
+  }
   overlay.style.display = 'none'; isPlaying = true; gameLoop();
 }
 startBtn.addEventListener('click', () => startGame(savedLevel()));
-newBtn.addEventListener('click', () => { saveVal('cleanerLevel', 1); startGame(1); });
+newBtn.addEventListener('click', () => { saveVal('cleanerLevel', 1); clearRun(); startGame(1); });
 powerBtn.addEventListener('click', usePower);
 soundBtn.addEventListener('click', () => { soundOn = !soundOn; saveVal('cleanerSound', soundOn); updateUI(); });
+
+setInterval(saveRun, 3000);
+window.addEventListener('pagehide', saveRun);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveRun(); });
 
 initLevel(1); resizeGame(); drawPreview(); updateUI(); refreshStartButtons();
 </script>
